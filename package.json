@@ -1,0 +1,43 @@
+{
+	"name": "better-search",
+	"version": "0.1.0",
+	"description": "Fast fuzzy search for notes, file names and content, VS Code-style. Typo-tolerant, word-prefix, exact and regex modes, results grouped by note with live preview.",
+	"main": "main.js",
+	"type": "module",
+	"scripts": {
+		"dev": "node esbuild.config.mjs",
+		"build": "tsc -noEmit -skipLibCheck && node esbuild.config.mjs production",
+		"test": "vitest run",
+		"bench": "esbuild bench/run.ts --bundle --platform=node --format=esm --log-level=warning --outfile=bench/.results/run.mjs && node bench/.results/run.mjs",
+		"bench:profile": "esbuild bench/profile.ts --bundle --platform=node --format=esm --log-level=warning --outfile=bench/.results/profile.mjs && node bench/.results/profile.mjs",
+		"test:obsidian": "node tests/obsidian-runtime.mjs",
+		"validate": "node validate-release.mjs",
+		"check": "npm run test && npm run build && npm run lint && npm run validate",
+		"version": "node version-bump.mjs && git add manifest.json versions.json",
+		"lint": "eslint ."
+	},
+	"keywords": [
+		"obsidian",
+		"search",
+		"fuzzy search",
+		"omnisearch alternative",
+		"quick switcher",
+		"find in files"
+	],
+	"author": "Gabriel Bacha",
+	"license": "0-BSD",
+	"devDependencies": {
+		"@eslint/js": "^9.39.5",
+		"@playwright/test": "^1.65.1",
+		"@types/node": "^22.20.7",
+		"esbuild": "^0.25.5",
+		"eslint": "^9.39.5",
+		"eslint-plugin-obsidianmd": "^0.4.2",
+		"globals": "^17.14.0",
+		"jiti": "^2.7.0",
+		"obsidian": "^1.14.4",
+		"typescript": "^5.9.3",
+		"typescript-eslint": "^8.74.0",
+		"vitest": "^3.2.7"
+	}
+}

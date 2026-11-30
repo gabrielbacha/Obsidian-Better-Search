@@ -1,0 +1,101 @@
+// Plugin settings and their tab.
+import { type App, PluginSettingTab, Setting } from 'obsidian';
+import type BetterSearchPlugin from './main';
+import { SEARCH_MODES, type SearchMode } from './engine/types';
+
+export const MODE_LABELS: Record<SearchMode, string> = {
+	smart: 'Smart',
+	files: 'Files',
+	content: 'Content',
+	prefix: 'Word prefixes',
+	exact: 'Exact',
+	regex: 'Regex',
+};
+
+export const MODE_HINTS: Record<SearchMode, string> = {
+	smart: 'Titles, content and word prefixes together, best first',
+	files: 'File names, aliases and folders, VS Code quick-open matching',
+	content: 'Note text, tolerant of typos and partial words',
+	prefix: 'Each word starts a word, in order: "obs se al" finds "Obsidian search alternatives"',
+	exact: 'The literal text, like find in files',
+	regex: 'A JavaScript regular expression, line by line',
+};
+
+export interface BetterSearchSettings {
+	defaultMode: SearchMode;
+	resultLimit: number;
+	linesPerNote: number;
+	showPreview: boolean;
+	panelPreview: boolean;
+	recentQueries: string[];
+}
+
+export const DEFAULT_SETTINGS: BetterSearchSettings = {
+	defaultMode: 'smart',
+	resultLimit: 60,
+	linesPerNote: 3,
+	showPreview: true,
+	panelPreview: true,
+	recentQueries: [],
+};
+
+export class BetterSearchSettingTab extends PluginSettingTab {
+	constructor(app: App, private plugin: BetterSearchPlugin) {
+		super(app, plugin);
+	}
+
+	display(): void {
+		const { containerEl } = this;
+		containerEl.empty();
+		const s = this.plugin.settings;
+		const save = () => void this.plugin.saveSettings();
+
+		new Setting(containerEl)
+			.setName('Default mode')
+			.setDesc('The mode a new search starts in. In the search box, the tab key or cmd/ctrl+1–6 switches it.')
+			.addDropdown(d => {
+				for (const m of SEARCH_MODES) d.addOption(m, MODE_LABELS[m]);
+				d.setValue(s.defaultMode).onChange(v => {
+					s.defaultMode = v as SearchMode;
+					save();
+				});
+			});
+		new Setting(containerEl)
+			.setName('Notes shown')
+			.setDesc('Maximum number of notes in the result list.')
+			.addSlider(sl => sl.setLimits(20, 200, 10).setValue(s.resultLimit).onChange(v => {
+				s.resultLimit = v;
+				save();
+			}));
+		new Setting(containerEl)
+			.setName('Lines per note')
+			.setDesc('Matching lines shown under each note before "more".')
+			.addSlider(sl => sl.setLimits(1, 10, 1).setValue(s.linesPerNote).onChange(v => {
+				s.linesPerNote = v;
+				save();
+			}));
+		new Setting(containerEl)
+			.setName('Preview in the pop-up')
+			.setDesc('Show the selected note next to the results.')
+			.addToggle(t => t.setValue(s.showPreview).onChange(v => {
+				s.showPreview = v;
+				save();
+			}));
+		new Setting(containerEl)
+			.setName('Preview in the side panel')
+			.setDesc('Show the selected note under the results in the side panel.')
+			.addToggle(t => t.setValue(s.panelPreview).onChange(v => {
+				s.panelPreview = v;
+				save();
+			}));
+		new Setting(containerEl)
+			.setName('Recent searches')
+			.setDesc(`${s.recentQueries.length} saved. They appear when the search box is empty.`)
+			.addButton(b => b.setButtonText('Clear').onClick(() => {
+				s.recentQueries = [];
+				save();
+				this.display();
+			}));
+		new Setting(containerEl).setName('Excluded files').setDesc('Better Search leaves out the files in Settings › Files and links › Excluded files.');
+	}
+}

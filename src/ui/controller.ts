@@ -1,0 +1,397 @@
+// The search UI shared by the pop-up and the side panel: search box with
+// toggles, mode chips, grouped results, preview and keyboard handling.
+import { type App, type Component, Platform, setIcon, setTooltip, TFile } from 'obsidian';
+import { SEARCH_MODES, type LineMatch, type NoteResult, type Range, type SearchMode, type SearchResponse } from '../engine/types';
+import type BetterSearchPlugin from '../main';
+import { MODE_HINTS, MODE_LABELS } from '../settings';
+import { insertLink, openResult, type OpenTarget } from './open';
+import { Preview } from './preview';
+
+/** Lines fetched per note; the setting decides how many show before "more". */
+const LINES_FETCHED = 12;
+const MOD = Platform.isMacOS ? '⌘' : 'Ctrl+';
+
+export interface SearchState {
+	query: string;
+	mode: SearchMode;
+	matchCase: boolean;
+	wholeWord: boolean;
+	currentFolder: boolean;
+}
+
+export interface ControllerHost {
+	layout: 'modal' | 'panel';
+	preview: boolean;
+	/** Called after a result was opened or a link inserted. */
+	onDone?: () => void;
+	/** Called when the state changes, for the panel to persist it. */
+	onState?: (state: SearchState) => void;
+}
+
+type Item =
+	| { kind: 'note'; result: NoteResult; el: HTMLElement }
+	| { kind: 'line'; result: NoteResult; line: LineMatch; el: HTMLElement }
+	| { kind: 'recent-query'; query: string; el: HTMLElement }
+	| { kind: 'recent-file'; path: string; el: HTMLElement };
+
+export class SearchController {
+	readonly el: HTMLElement;
+	readonly inputEl: HTMLInputElement;
+	state: SearchState;
+	private chips = new Map<SearchMode, HTMLElement>();
+	private toggles: Record<'matchCase' | 'wholeWord' | 'currentFolder', HTMLElement>;
+	private statsEl: HTMLElement;
+	private listEl: HTMLElement;
+	private preview: Preview | null = null;
+	private items: Item[] = [];
+	private selected = -1;
+	private expanded = new Set<string>();
+	private last: SearchResponse | null = null;
+	private timer = 0;
+
+	constructor(private app: App, private plugin: BetterSearchPlugin, parent: HTMLElement, private owner: Component, private host: ControllerHost, initial?: Partial<SearchState>) {
+		this.state = { query: '', mode: plugin.settings.defaultMode, matchCase: false, wholeWord: false, currentFolder: false, ...initial };
+		this.el = parent.createDiv({ cls: `bsearch bsearch-${host.layout}` });
+
+		const bar = this.el.createDiv({ cls: 'bsearch-bar' });
+		setIcon(bar.createDiv({ cls: 'bsearch-bar-icon' }), 'search');
+		this.inputEl = bar.createEl('input', { cls: 'bsearch-input', attr: { type: 'text', spellcheck: 'false', placeholder: 'Search notes…', 'aria-label': 'Search' } });
+		this.inputEl.value = this.state.query;
+		const toggleBox = bar.createDiv({ cls: 'bsearch-toggles' });
+		this.toggles = {
+			matchCase: this.toggle(toggleBox, 'case-sensitive', `Match case (${Platform.isMacOS ? '⌥' : 'Alt+'}C)`, 'matchCase'),
+			wholeWord: this.toggle(toggleBox, 'whole-word', `Whole word, no fuzzy matching (${Platform.isMacOS ? '⌥' : 'Alt+'}W)`, 'wholeWord'),
+			currentFolder: this.toggle(toggleBox, 'folder-search', 'Only the folder of the active note', 'currentFolder'),
+		};
+
+		const modes = this.el.createDiv({ cls: 'bsearch-modes', attr: { role: 'tablist' } });
+		SEARCH_MODES.forEach((mode, i) => {
+			const chip = modes.createEl('button', { cls: 'bsearch-chip', text: MODE_LABELS[mode], attr: { role: 'tab', type: 'button' } });
+			setTooltip(chip, `${MODE_HINTS[mode]} (${MOD}${i + 1})`);
+			chip.addEventListener('click', () => this.setMode(mode));
+			this.chips.set(mode, chip);
+		});
+		this.statsEl = modes.createDiv({ cls: 'bsearch-stats' });
+
+		const body = this.el.createDiv({ cls: 'bsearch-body' });
+		this.listEl = body.createDiv({ cls: 'bsearch-results', attr: { role: 'listbox' } });
+		if (host.preview) this.preview = new Preview(app, body, owner);
+		if (host.layout === 'modal') this.footer();
+
+		this.inputEl.addEventListener('input', () => {
+			this.state.query = this.inputEl.value;
+			this.expanded.clear();
+			this.schedule();
+		});
+		this.inputEl.addEventListener('keydown', e => this.keydown(e));
+		this.refreshChrome();
+		void this.run();
+	}
+
+	focus(): void {
+		this.inputEl.focus();
+		this.inputEl.select();
+	}
+
+	setQuery(query: string): void {
+		this.inputEl.value = query;
+		this.state.query = query;
+		void this.run();
+	}
+
+	setMode(mode: SearchMode): void {
+		this.state.mode = mode;
+		this.refreshChrome();
+		void this.run();
+		this.inputEl.focus();
+	}
+
+	/** Re-run the current query, for example after indexing progressed. */
+	refresh(): void {
+		void this.run();
+	}
+
+	destroy(): void {
+		window.clearTimeout(this.timer);
+		this.preview?.destroy();
+	}
+
+	// ── Searching ───────────────────────────────────────────────────────────
+
+	private schedule(): void {
+		window.clearTimeout(this.timer);
+		this.timer = window.setTimeout(() => void this.run(), 0);
+	}
+
+	private async run(): Promise<void> {
+		this.host.onState?.({ ...this.state });
+		const query = this.state.query.trim();
+		if (!query) {
+			this.last = null;
+			this.renderEmpty();
+			return;
+		}
+		const folder = this.state.currentFolder ? (this.app.workspace.getActiveFile()?.parent?.path ?? '') : '';
+		const response = await this.plugin.client.search(query, {
+			mode: this.state.mode,
+			matchCase: this.state.matchCase,
+			wholeWord: this.state.wholeWord,
+			folder: folder === '/' ? '' : folder,
+			limit: this.plugin.settings.resultLimit,
+			linesPerNote: LINES_FETCHED,
+		});
+		// null: a newer query replaced this one; keep the current list on screen.
+		if (!response || query !== this.state.query.trim()) return;
+		this.last = response;
+		this.renderResults(response);
+	}
+
+	// ── Rendering ───────────────────────────────────────────────────────────
+
+	private refreshChrome(): void {
+		for (const [mode, chip] of this.chips) {
+			chip.toggleClass('is-active', mode === this.state.mode);
+			chip.setAttr('aria-selected', String(mode === this.state.mode));
+		}
+		for (const key of ['matchCase', 'wholeWord', 'currentFolder'] as const) {
+			this.toggles[key].toggleClass('is-active', this.state[key]);
+			this.toggles[key].setAttr('aria-pressed', String(this.state[key]));
+		}
+		this.inputEl.placeholder = this.state.mode === 'regex' ? 'Regular expression…' : `Search ${MODE_LABELS[this.state.mode].toLowerCase()}…`;
+	}
+
+	private toggle(parent: HTMLElement, icon: string, label: string, key: 'matchCase' | 'wholeWord' | 'currentFolder'): HTMLElement {
+		const el = parent.createEl('button', { cls: 'bsearch-toggle clickable-icon', attr: { type: 'button', 'aria-label': label } });
+		setIcon(el, icon);
+		setTooltip(el, label);
+		el.addEventListener('click', () => this.flip(key));
+		return el;
+	}
+
+	private flip(key: 'matchCase' | 'wholeWord' | 'currentFolder'): void {
+		this.state[key] = !this.state[key];
+		this.refreshChrome();
+		void this.run();
+		this.inputEl.focus();
+	}
+
+	private status(): string {
+		const { indexer } = this.plugin;
+		if (!indexer.ready) return `Indexing ${this.plugin.client.indexed} of ${indexer.total} notes…`;
+		return '';
+	}
+
+	private renderEmpty(): void {
+		this.listEl.empty();
+		this.items = [];
+		this.statsEl.setText(this.status());
+		const recent = this.plugin.settings.recentQueries;
+		if (recent.length) {
+			this.listEl.createDiv({ cls: 'bsearch-section', text: 'Recent searches' });
+			for (const query of recent.slice(0, 8)) {
+				const el = this.listEl.createDiv({ cls: 'bsearch-item bsearch-recent' });
+				setIcon(el.createSpan({ cls: 'bsearch-recent-icon' }), 'history');
+				el.createSpan({ text: query });
+				this.addItem({ kind: 'recent-query', query, el });
+			}
+		}
+		const files = this.app.workspace.getLastOpenFiles().filter(p => p.endsWith('.md')).slice(0, 8);
+		if (files.length) {
+			this.listEl.createDiv({ cls: 'bsearch-section', text: 'Recent notes' });
+			for (const path of files) {
+				const el = this.listEl.createDiv({ cls: 'bsearch-item bsearch-recent' });
+				setIcon(el.createSpan({ cls: 'bsearch-recent-icon' }), 'file-text');
+				el.createSpan({ text: path.replace(/\.md$/u, '').split('/').pop() ?? path });
+				el.createSpan({ cls: 'bsearch-path', text: path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : '' });
+				this.addItem({ kind: 'recent-file', path, el });
+			}
+		}
+		if (!recent.length && !files.length) this.listEl.createDiv({ cls: 'bsearch-empty', text: 'Type to search. Tab switches the mode.' });
+		this.select(this.items.length ? 0 : -1);
+		this.preview?.clear();
+	}
+
+	private renderResults(response: SearchResponse): void {
+		const keep = this.items[this.selected];
+		const keepKey = keep && 'result' in keep ? `${keep.result.path}#${keep.kind === 'line' ? keep.line.line : -1}` : '';
+		this.listEl.empty();
+		this.items = [];
+		const status = this.status();
+		const count = response.total === 1 ? '1 note' : `${response.total} notes`;
+		this.statsEl.setText(status || `${count} · ${response.ms} ms`);
+		if (response.error) {
+			this.listEl.createDiv({ cls: 'bsearch-empty bsearch-error', text: response.error });
+			this.preview?.clear();
+			return;
+		}
+		if (!response.results.length) {
+			this.listEl.createDiv({ cls: 'bsearch-empty', text: this.state.mode === 'smart' ? 'No matches.' : `No matches in ${MODE_LABELS[this.state.mode]} mode. Tab tries the next mode.` });
+			this.preview?.clear('No results.');
+			return;
+		}
+		const shown = this.plugin.settings.linesPerNote;
+		for (const result of response.results) {
+			const group = this.listEl.createDiv({ cls: 'bsearch-note' });
+			const head = group.createDiv({ cls: 'bsearch-item bsearch-note-head', attr: { role: 'option' } });
+			const titleRow = head.createDiv({ cls: 'bsearch-title-row' });
+			setIcon(titleRow.createSpan({ cls: 'bsearch-file-icon' }), 'file-text');
+			highlighted(titleRow.createSpan({ cls: 'bsearch-title' }), result.title, result.titleRanges);
+			if (result.alias) {
+				const alias = titleRow.createSpan({ cls: 'bsearch-alias' });
+				alias.createSpan({ text: '→ ' });
+				highlighted(alias.createSpan(), result.alias.text, result.alias.ranges);
+			}
+			if (result.matchCount) titleRow.createSpan({ cls: 'bsearch-count', text: String(result.matchCount) });
+			if (result.folder) head.createDiv({ cls: 'bsearch-path', text: result.folder });
+			this.addItem({ kind: 'note', result, el: head });
+
+			const visible = this.expanded.has(result.path) ? result.lines : result.lines.slice(0, shown);
+			for (const line of visible) {
+				const el = group.createDiv({ cls: 'bsearch-item bsearch-line', attr: { role: 'option' } });
+				if (line.headings.length) el.createDiv({ cls: 'bsearch-crumbs', text: line.headings.slice(-2).join(' › ') });
+				highlighted(el.createDiv({ cls: 'bsearch-line-text' }), line.text, line.ranges);
+				this.addItem({ kind: 'line', result, line, el });
+			}
+			const hidden = Math.max(result.lines.length, result.matchCount) - visible.length;
+			if (hidden > 0) {
+				const more = group.createDiv({ cls: 'bsearch-more', text: this.expanded.has(result.path) || result.lines.length <= shown ? `${hidden} more in the note` : `Show ${Math.min(hidden, result.lines.length - visible.length)} more` });
+				more.addEventListener('click', () => {
+					if (result.lines.length > visible.length) {
+						this.expanded.add(result.path);
+						this.renderResults(response);
+					} else void this.openItem({ kind: 'note', result, el: head }, false);
+				});
+			}
+		}
+		const again = this.items.findIndex(i => 'result' in i && `${i.result.path}#${i.kind === 'line' ? i.line.line : -1}` === keepKey);
+		this.select(again >= 0 ? again : 0);
+	}
+
+	private addItem(item: Item): void {
+		const index = this.items.length;
+		this.items.push(item);
+		item.el.addEventListener('mousemove', () => {
+			if (this.selected !== index) this.select(index, false);
+		});
+		item.el.addEventListener('click', e => void this.openItem(item, targetFor(e)));
+	}
+
+	private select(index: number, scroll = true): void {
+		this.items[this.selected]?.el.removeClass('is-selected');
+		this.selected = index;
+		const item = this.items[index];
+		if (!item) return;
+		item.el.addClass('is-selected');
+		if (scroll) item.el.scrollIntoView({ block: 'nearest' });
+		if (this.preview && 'result' in item) this.preview.show(item.result, item.kind === 'line' ? item.line : item.result.lines[0], previewWords(item.result));
+	}
+
+	private footer(): void {
+		const f = this.el.createDiv({ cls: 'bsearch-footer' });
+		const hint = (keys: string, what: string) => {
+			const h = f.createSpan({ cls: 'bsearch-hint' });
+			h.createEl('kbd', { text: keys });
+			h.createSpan({ text: what });
+		};
+		hint('↑↓', 'move');
+		hint(`${MOD}↑↓`, 'jump note');
+		hint('↵', 'open');
+		hint(`${MOD}↵`, 'new tab');
+		hint('⇧↵', 'split');
+		hint(Platform.isMacOS ? '⌥↵' : 'Alt+↵', 'insert link');
+		hint('Tab', 'mode');
+	}
+
+	// ── Keyboard and opening ────────────────────────────────────────────────
+
+	private keydown(e: KeyboardEvent): void {
+		const mod = Platform.isMacOS ? e.metaKey : e.ctrlKey;
+		if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+			e.preventDefault();
+			const dir = e.key === 'ArrowDown' ? 1 : -1;
+			if (mod) this.jumpNote(dir);
+			else this.select(clamp(this.selected + dir, 0, this.items.length - 1));
+		} else if (e.key === 'Enter') {
+			e.preventDefault();
+			const item = this.items[this.selected];
+			if (!item) return;
+			if (e.altKey && 'result' in item) {
+				if (insertLink(this.app, item.result.path)) this.done();
+				return;
+			}
+			void this.openItem(item, mod ? 'tab' : e.shiftKey ? 'split' : false);
+		} else if (e.key === 'Tab') {
+			e.preventDefault();
+			const i = SEARCH_MODES.indexOf(this.state.mode);
+			this.setMode(SEARCH_MODES[(i + (e.shiftKey ? -1 : 1) + SEARCH_MODES.length) % SEARCH_MODES.length] ?? 'smart');
+		} else if (mod && /^Digit[1-6]$/u.test(e.code)) {
+			e.preventDefault();
+			this.setMode(SEARCH_MODES[Number(e.code.slice(5)) - 1] ?? 'smart');
+		} else if (e.altKey && !mod && (e.code === 'KeyC' || e.code === 'KeyW')) {
+			e.preventDefault();
+			this.flip(e.code === 'KeyC' ? 'matchCase' : 'wholeWord');
+		}
+	}
+
+	private jumpNote(dir: number): void {
+		for (let i = this.selected + dir; i >= 0 && i < this.items.length; i += dir) {
+			if (this.items[i]?.kind === 'note') return this.select(i);
+		}
+	}
+
+	private async openItem(item: Item, target: OpenTarget): Promise<void> {
+		if (item.kind === 'recent-query') {
+			this.setQuery(item.query);
+			return;
+		}
+		if (item.kind === 'recent-file') {
+			const file = this.app.vault.getAbstractFileByPath(item.path);
+			if (file instanceof TFile) await this.app.workspace.getLeaf(target).openFile(file, { active: true });
+			this.done();
+			return;
+		}
+		this.remember();
+		await openResult(this.app, item.result.path, item.kind === 'line' ? item.line : item.result.lines[0], target);
+		this.done();
+	}
+
+	private remember(): void {
+		const q = this.state.query.trim();
+		if (!q) return;
+		const list = this.plugin.settings.recentQueries.filter(x => x !== q);
+		list.unshift(q);
+		this.plugin.settings.recentQueries = list.slice(0, 15);
+		void this.plugin.saveSettings();
+	}
+
+	private done(): void {
+		this.host.onDone?.();
+	}
+}
+
+function highlighted(el: HTMLElement, text: string, ranges: Range[]): void {
+	let pos = 0;
+	for (const [s, e] of ranges) {
+		if (s < pos) continue;
+		if (s > pos) el.appendText(text.slice(pos, s));
+		el.createSpan({ cls: 'bsearch-hl', text: text.slice(s, e) });
+		pos = e;
+	}
+	if (pos < text.length) el.appendText(text.slice(pos));
+}
+
+/** Highlighted words of a result, to mark them in the preview. */
+function previewWords(result: NoteResult): string[] {
+	const out: string[] = [];
+	for (const line of result.lines) for (const [s, e] of line.ranges) out.push(line.text.slice(s, e));
+	return out;
+}
+
+function targetFor(e: MouseEvent): OpenTarget {
+	if (Platform.isMacOS ? e.metaKey : e.ctrlKey) return 'tab';
+	return e.shiftKey ? 'split' : false;
+}
+
+function clamp(v: number, lo: number, hi: number): number {
+	return Math.max(lo, Math.min(hi, v));
+}
