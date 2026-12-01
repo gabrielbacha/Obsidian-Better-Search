@@ -62,6 +62,7 @@ export class Preview {
 
 		const body = createDiv();
 		const header = body.createDiv({ cls: 'bsearch-preview-header' });
+		header.createDiv({ cls: 'bsearch-preview-label', text: 'Preview' });
 		header.createDiv({ cls: 'bsearch-preview-title', text: result.title });
 		if (result.folder) header.createDiv({ cls: 'bsearch-preview-path', text: result.folder });
 		if (start > 0) body.createDiv({ cls: 'bsearch-preview-gap', text: `${start} lines above` });
@@ -115,7 +116,9 @@ function highlight(root: HTMLElement, words: string[]): void {
 		for (const n of needles) {
 			let at = folded.indexOf(n);
 			while (at >= 0) {
-				if (!hits.some(([s, e]) => at < e && at + n.length > s)) hits.push([at, at + n.length]);
+				// Word starts only, so "is" does not light up inside "This".
+				const wordStart = at === 0 || !/[\p{L}\p{N}]/u.test(folded[at - 1] ?? '');
+				if (wordStart && !hits.some(([s, e]) => at < e && at + n.length > s)) hits.push([at, at + n.length]);
 				at = folded.indexOf(n, at + n.length);
 			}
 		}

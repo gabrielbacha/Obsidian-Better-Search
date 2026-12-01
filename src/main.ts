@@ -3,6 +3,7 @@ import { MarkdownView, Platform, Plugin } from 'obsidian';
 import { VaultIndexer } from './index/vault-indexer';
 import { BetterSearchSettingTab, type BetterSearchSettings, DEFAULT_SETTINGS } from './settings';
 import type { SearchController } from './ui/controller';
+import { CompareModal, omnisearchApi } from './ui/compare';
 import { SearchModal } from './ui/modal';
 import { SearchView, VIEW_TYPE } from './ui/view';
 import { SearchClient } from './worker/client';
@@ -38,6 +39,16 @@ export default class BetterSearchPlugin extends Plugin {
 		this.addCommand({ id: 'search-selection', name: 'Search for the selected text', callback: () => this.openModal(this.selection()) });
 		this.addCommand({ id: 'search-files', name: 'Search file names', callback: () => this.openModal(undefined, 'files') });
 		this.addCommand({ id: 'search-content', name: 'Search note content', callback: () => this.openModal(undefined, 'content') });
+		this.addCommand({
+			id: 'compare-omnisearch',
+			name: 'Compare with Omnisearch',
+			checkCallback: checking => {
+				const api = omnisearchApi();
+				if (!api) return false;
+				if (!checking) new CompareModal(this.app, this, api).open();
+				return true;
+			},
+		});
 
 		// Cmd/Ctrl+Shift+F, when the setting asks for it. A capture listener on
 		// the window sees the key before Obsidian's hotkeys, so this wins over

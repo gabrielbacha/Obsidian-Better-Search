@@ -7,6 +7,7 @@ import { promisify } from 'node:util';
 import { tmpdir } from 'node:os';
 import { createHash } from 'node:crypto';
 import path from 'node:path';
+import { statSync } from 'node:fs';
 
 /**
  * `extraPlugins` are plugin folders whose release files are copied (never
@@ -42,9 +43,10 @@ export async function launchObsidian({ files, app = {}, extraPlugins = [], copyF
 		const manifest = JSON.parse(await readFile(path.join(source, 'manifest.json'), 'utf8'));
 		const target = path.join(vault, '.obsidian/plugins', manifest.id);
 		await mkdir(target, { recursive: true });
-		for (const name of ['main.js', 'manifest.json', 'styles.css']) {
+		// data.json too, so a plugin runs with the same settings as the source.
+		for (const name of ['main.js', 'manifest.json', 'styles.css', 'data.json']) {
 			await copyFile(path.join(source, name), path.join(target, name)).catch(error => {
-				if (name !== 'styles.css') throw error;
+				if (name === 'main.js' || name === 'manifest.json') throw error;
 			});
 		}
 		pluginIds.push(manifest.id);
@@ -57,7 +59,7 @@ export async function launchObsidian({ files, app = {}, extraPlugins = [], copyF
 		for (const file of ['theme.css', 'manifest.json']) await copyFile(path.join(process.env.OBSIDIAN_THEME_DIR, file), path.join(theme, file));
 		await writeFile(path.join(vault, '.obsidian/appearance.json'), JSON.stringify({ cssTheme: name, accentColor: '#440acd', baseFontSize: 16 }));
 	}
-	if (copyFrom) await cp(copyFrom, vault, { recursive: true, filter: source => { const rel = path.relative(copyFrom, source); return !rel.split(path.sep).some(part => part.startsWith('.')) && (rel === '' || !path.extname(rel) || rel.endsWith('.md')); } });
+	if (copyFrom) await cp(copyFrom, vault, { recursive: true, filter: source => { const rel = path.relative(copyFrom, source); return !rel.split(path.sep).some(part => part.startsWith('.')) && (rel === '' || rel.endsWith('.md') || statSync(source).isDirectory()); } });
 	for (const [name, content] of Object.entries(files)) {
 		await mkdir(path.dirname(path.join(vault, name)), { recursive: true });
 		await writeFile(path.join(vault, name), content);

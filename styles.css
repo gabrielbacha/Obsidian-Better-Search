@@ -314,17 +314,42 @@
 	background: var(--background-primary);
 	font-size: var(--font-text-size);
 }
+/* In the narrow panel the preview sits under the results. The sidebar
+   around the results uses the secondary background, so the preview takes
+   the note background, a thick divider and a sticky label. */
 .bsearch-panel .bsearch-preview {
 	flex: 1 1 45%;
-	padding: var(--size-4-3) var(--size-4-4);
+	padding: 0 var(--size-4-4) var(--size-4-3);
 	border-left: none;
-	border-top: 1px solid var(--background-modifier-border);
+	border-top: 3px solid var(--background-modifier-border-focus);
+	background: var(--background-primary);
+	box-shadow: inset 0 6px 6px -6px rgba(0, 0, 0, 0.15);
 	font-size: var(--font-ui-small);
+}
+.bsearch-panel .bsearch-preview-header {
+	position: sticky;
+	top: 0;
+	z-index: 1;
+	margin: 0 calc(-1 * var(--size-4-4)) var(--size-4-2);
+	padding: var(--size-4-2) var(--size-4-4);
+	background: var(--background-primary);
+}
+.bsearch-panel .bsearch-target-block {
+	background: var(--background-modifier-active-hover);
+	box-shadow: -8px 0 0 0 var(--background-modifier-active-hover), 8px 0 0 0 var(--background-modifier-active-hover);
 }
 .bsearch-preview-header {
 	margin-bottom: var(--size-4-3);
 	padding-bottom: var(--size-4-2);
 	border-bottom: 1px solid var(--background-modifier-border);
+}
+.bsearch-preview-label {
+	font-family: var(--font-interface);
+	font-size: var(--font-ui-smaller);
+	font-weight: var(--font-semibold);
+	color: var(--text-faint);
+	text-transform: uppercase;
+	letter-spacing: 0.06em;
 }
 .bsearch-preview-title {
 	font-size: var(--font-ui-medium);
@@ -394,4 +419,87 @@
 .bsearch-note-head,
 .bsearch-line {
 	padding-right: calc(var(--size-4-2) + var(--icon-xs) + var(--size-4-3));
+}
+
+/* ── Compare with Omnisearch ──────────────────────────────────────────── */
+.modal.bsearch-compare-modal {
+	width: min(1100px, 92vw);
+	max-width: none;
+	height: min(760px, 82vh);
+	padding: 0;
+}
+.bsearch-compare-modal .modal-content {
+	display: flex;
+	flex-direction: column;
+	height: 100%;
+	padding: 0;
+	font-size: var(--font-ui-small);
+}
+.bsearch-compare {
+	display: flex;
+	flex: 1;
+	min-height: 0;
+}
+.bsearch-compare-col {
+	flex: 1;
+	min-width: 0;
+	overflow-y: auto;
+	padding-bottom: var(--size-4-3);
+}
+.bsearch-compare-col + .bsearch-compare-col {
+	border-left: 1px solid var(--background-modifier-border);
+}
+.bsearch-compare-head {
+	position: sticky;
+	top: 0;
+	display: flex;
+	align-items: baseline;
+	padding: var(--size-4-2) var(--size-4-4);
+	border-bottom: 1px solid var(--background-modifier-border);
+	background: var(--background-primary);
+}
+.bsearch-compare-name {
+	font-weight: var(--font-semibold);
+}
+.bsearch-compare-row {
+	display: flex;
+	align-items: center;
+	gap: var(--size-4-2);
+}
+.bsearch-compare-rank {
+	width: 1.6em;
+	flex-shrink: 0;
+	text-align: right;
+	color: var(--text-faint);
+	font-variant-numeric: tabular-nums;
+}
+.bsearch-compare-text {
+	flex: 1;
+	min-width: 0;
+}
+.bsearch-compare-text .bsearch-path {
+	padding-left: 0;
+}
+.bsearch-compare-badge {
+	flex-shrink: 0;
+	min-width: 2.4em;
+	padding: 0 var(--size-4-1);
+	border-radius: var(--radius-l);
+	text-align: center;
+	font-size: var(--font-ui-smaller);
+	font-variant-numeric: tabular-nums;
+	color: var(--text-muted);
+	background: var(--background-modifier-border);
+}
+.bsearch-compare-badge.is-lower {
+	color: var(--text-warning);
+}
+.bsearch-compare-badge.is-missing {
+	color: var(--text-error);
+}
+.bsearch-compare-hint {
+	padding: var(--size-4-2) var(--size-4-4);
+	border-top: 1px solid var(--background-modifier-border);
+	font-size: var(--font-ui-smaller);
+	color: var(--text-faint);
 }

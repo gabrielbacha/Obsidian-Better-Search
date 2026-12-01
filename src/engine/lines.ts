@@ -20,7 +20,7 @@ function headingList(note: IndexedNote): Heading[] {
 		note.lines.forEach((line, i) => {
 			if (/^\s*(```|~~~)/u.test(line)) fenced = !fenced;
 			const m = fenced ? null : /^(#{1,6})\s+(.*)$/u.exec(line);
-			if (m?.[1] && m[2] !== undefined) list?.push({ line: i, level: m[1].length, text: displayLine(m[2]) });
+			if (m?.[1] && m[2] !== undefined) list?.push({ line: i, level: m[1].length, text: displayLine(m[2]).replace(/^#+\s*/u, '') });
 		});
 		headingCache.set(note, list);
 	}
