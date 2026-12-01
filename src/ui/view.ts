@@ -22,7 +22,7 @@ export class SearchView extends ItemView {
 	}
 
 	getIcon(): string {
-		return 'search';
+		return 'text-search';
 	}
 
 	async onOpen(): Promise<void> {

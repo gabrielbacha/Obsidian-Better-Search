@@ -31,7 +31,7 @@ export default class BetterSearchPlugin extends Plugin {
 
 		this.registerView(VIEW_TYPE, leaf => new SearchView(leaf, this));
 		this.addSettingTab(new BetterSearchSettingTab(this.app, this));
-		this.addRibbonIcon('search', 'Better Search', () => this.openModal());
+		this.addRibbonIcon('text-search', 'Better Search', () => this.openModal());
 
 		this.addCommand({ id: 'open', name: 'Open search', callback: () => this.openModal() });
 		this.addCommand({ id: 'open-panel', name: 'Open search in the side panel', callback: () => void this.openPanel() });
