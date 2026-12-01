@@ -25,7 +25,7 @@
 		"find in files"
 	],
 	"author": "Gabriel Bacha",
-	"license": "0-BSD",
+	"license": "MIT",
 	"devDependencies": {
 		"@eslint/js": "^9.39.5",
 		"@playwright/test": "^1.65.1",

@@ -129,7 +129,7 @@ npm run check
 
 ## License and acknowledgements
 
-Better Search is licensed under the [Zero-Clause BSD license](LICENSE).
+Better Search is licensed under the [MIT License](LICENSE).
 
 The Files mode scorer is adapted from Visual Studio Code's quick-open scorer (MIT License, Copyright (c) Microsoft Corporation). See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
