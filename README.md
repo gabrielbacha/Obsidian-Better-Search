@@ -135,6 +135,19 @@ Better Search is licensed under the [MIT License](LICENSE).
 
 The Files mode scorer is adapted from Visual Studio Code's quick-open scorer (MIT License, Copyright (c) Microsoft Corporation). See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
+## More Obsidian tools by Gabriel Bacha
+
+- **[Bases Visuals](https://mindfulapps.xyz/bases-visuals/?utm_source=obsidian_community&utm_medium=referral&utm_campaign=obsidian_assets&utm_content=better_search_readme_crosslink)** — Notion-style pill colors, conditional formatting, and reusable layouts for Obsidian Bases.
+- **[Folder Toolkit](https://mindfulapps.xyz/folder-toolkit/?utm_source=obsidian_community&utm_medium=referral&utm_campaign=obsidian_assets&utm_content=better_search_readme_crosslink)** — Folder and note colors, cascading subtree borders, hiding, and temporary Focus Mode.
+- **[Prose Toolkit](https://mindfulapps.xyz/prose-toolkit/?utm_source=obsidian_community&utm_medium=referral&utm_campaign=obsidian_assets&utm_content=better_search_readme_crosslink)** — Sentence-level navigation, formatting, and Markdown highlight extraction.
+- **[Section Variants](https://mindfulapps.xyz/section-variants/?utm_source=obsidian_community&utm_medium=referral&utm_campaign=obsidian_assets&utm_content=better_search_readme_crosslink)** — Switch and compare parallel versions of Markdown sections inside one note.
+- **[Run in Background](https://mindfulapps.xyz/run-in-background/?utm_source=obsidian_community&utm_medium=referral&utm_campaign=obsidian_assets&utm_content=better_search_readme_crosslink)** — Keep desktop Obsidian vaults in the background or system tray so Sync continues.
+- **[Trash Explorer for Sync](https://mindfulapps.xyz/trash-explorer-for-sync/?utm_source=obsidian_community&utm_medium=referral&utm_campaign=obsidian_assets&utm_content=better_search_readme_crosslink)** — Search, filter, preview, and restore files deleted through Obsidian Sync.
+- **[Lucy Theme](https://mindfulapps.xyz/lucy/?utm_source=obsidian_community&utm_medium=referral&utm_campaign=obsidian_assets&utm_content=better_search_readme_crosslink)** — Clean, Notion-inspired writing theme for Obsidian, Typora, and Zed.
+- **[BaseStudio](https://basestudio.dev/?utm_source=obsidian_community&utm_medium=referral&utm_campaign=obsidian_assets&utm_content=better_search_readme_crosslink)** — Local database app (tables, boards, calendars, timelines, CLI & MCP) built on Obsidian Bases and plain Markdown.
+
+> **Settings links disclosure:** This plugin's Settings tab includes static links to Gabriel Bacha's other Obsidian tools, BaseStudio, and GitHub. No network requests, remote ads, or telemetry are used.
+
 ---
 
 <div align="center">

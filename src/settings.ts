@@ -2,6 +2,15 @@
 import { type App, PluginSettingTab, Setting } from 'obsidian';
 import type BetterSearchPlugin from './main';
 import { SEARCH_MODES, type SearchMode } from './engine/types';
+import {
+	ABOUT_AND_FEEDBACK,
+	BUG_REPORT_URL,
+	COMPANION_TOOLS,
+	FEATURE_REQUEST_URL,
+	GITHUB_REPO_URL,
+	MORE_PLUGINS_URL,
+	WEBSITE_URL,
+} from './external-links';
 
 export const MODE_LABELS: Record<SearchMode, string> = {
 	smart: 'Smart',
@@ -115,5 +124,27 @@ export class BetterSearchSettingTab extends PluginSettingTab {
 				this.display();
 			}));
 		new Setting(containerEl).setName('Excluded files').setDesc('Better Search leaves out the files in Settings › Files and links › Excluded files.');
+
+		new Setting(containerEl).setName(ABOUT_AND_FEEDBACK.heading).setHeading();
+		new Setting(containerEl)
+			.setName(ABOUT_AND_FEEDBACK.name)
+			.setDesc(ABOUT_AND_FEEDBACK.description)
+			.addButton(b => b.setButtonText(ABOUT_AND_FEEDBACK.websiteLabel).setCta().onClick(() => openExternalLink(WEBSITE_URL)))
+			.addButton(b => b.setButtonText(ABOUT_AND_FEEDBACK.morePluginsLabel).onClick(() => openExternalLink(MORE_PLUGINS_URL)))
+			.addButton(b => b.setButtonText(ABOUT_AND_FEEDBACK.featureRequestLabel).onClick(() => openExternalLink(FEATURE_REQUEST_URL)))
+			.addButton(b => b.setButtonText(ABOUT_AND_FEEDBACK.bugReportLabel).onClick(() => openExternalLink(BUG_REPORT_URL)))
+			.addButton(b => b.setButtonText(ABOUT_AND_FEEDBACK.starLabel).onClick(() => openExternalLink(GITHUB_REPO_URL)));
+
+		new Setting(containerEl).setName('Also by Gabriel Bacha').setHeading();
+		for (const tool of COMPANION_TOOLS) {
+			new Setting(containerEl)
+				.setName(tool.name)
+				.setDesc(tool.description)
+				.addButton(b => b.setButtonText(tool.label).onClick(() => openExternalLink(tool.url)));
+		}
 	}
+}
+
+function openExternalLink(url: string): void {
+	window.open(url, '_blank', 'noopener,noreferrer');
 }

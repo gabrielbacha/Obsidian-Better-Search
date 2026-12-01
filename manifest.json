@@ -5,5 +5,6 @@
 	"minAppVersion": "1.12.4",
 	"description": "Fast fuzzy search for notes, file names and content, VS Code-style. Typo-tolerant, word-prefix, exact and regex modes, results grouped by note with live preview.",
 	"author": "Gabriel Bacha",
+	"authorUrl": "https://mindfulapps.xyz/better-search/?utm_source=obsidian_community&utm_medium=referral&utm_campaign=obsidian_assets&utm_content=better_search_manifest",
 	"isDesktopOnly": false
 }
