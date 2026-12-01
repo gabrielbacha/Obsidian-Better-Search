@@ -14,7 +14,7 @@ export interface NoteInput {
 
 export type SearchMode = 'smart' | 'files' | 'content' | 'prefix' | 'exact' | 'regex';
 
-export const SEARCH_MODES: readonly SearchMode[] = ['smart', 'files', 'content', 'prefix', 'exact', 'regex'];
+export const SEARCH_MODES: readonly SearchMode[] = ['smart', 'exact', 'files', 'content', 'prefix', 'regex'];
 
 export interface SearchOptions {
 	mode: SearchMode;

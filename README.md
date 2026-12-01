@@ -1,59 +1,139 @@
-# Better Search for Obsidian
+# Better Search
 
-Fast fuzzy search for notes, file names and content, VS Code-style. Typo-tolerant, word-prefix, exact and regex modes, results grouped by note with live preview. An Omnisearch alternative that works like a quick switcher and find in files in one place.
+Fast fuzzy search for Obsidian notes, file names and content, VS Code-style. Typo-tolerant, word-prefix, exact and regex modes, results grouped by note with a live preview. An Omnisearch alternative that works like a quick switcher and find in files in one place.
 
-## What it does
+<div align="center">
+  <h3>Made by <a href="https://www.gabrielbacha.com/?utm_source=obsidian_community&amp;utm_medium=referral&amp;utm_campaign=obsidian_assets&amp;utm_content=better_search_readme_header">Gabriel Bacha</a> at <a href="https://mindfulapps.xyz/?utm_source=obsidian_community&amp;utm_medium=referral&amp;utm_campaign=obsidian_assets&amp;utm_content=better_search_readme_header">Mindful Apps</a></h3>
+  <p>
+    <a href="https://basestudio.dev/?utm_source=obsidian_community&amp;utm_medium=referral&amp;utm_campaign=obsidian_assets&amp;utm_content=better_search_readme_header"><strong>BaseStudio</strong></a>
+    &nbsp;·&nbsp;
+    <a href="https://mindfulapps.xyz/obsidian/?utm_source=obsidian_community&amp;utm_medium=referral&amp;utm_campaign=obsidian_assets&amp;utm_content=better_search_readme_header"><strong>More Obsidian plugins</strong></a>
+    &nbsp;·&nbsp;
+    <a href="https://github.com/gabrielbacha/Obsidian-Better-Search/issues/new?template=feature_request.yml"><strong>Request a feature</strong></a>
+  </p>
+</div>
 
-- **Smart** (default): ranks titles, word prefixes and note content together. Title hits weigh more, and a note that uses your exact phrase more often ranks higher.
-- **Files**: titles, aliases and paths, scored like VS Code's Cmd+P. Letters only need to appear in order: `nvr splt` finds "Never split the difference".
-- **Content**: full-text search over paragraphs, with typo tolerance (`conecpt` finds "concept") and a bonus when words appear close together.
-- **Word prefixes**: each word you type is the start of a word in the title or line, in order: `obs se al` finds "Obsidian search alternatives research".
-- **Exact**: the literal phrase.
-- **Regex**: a JavaScript regular expression over each line.
+## Features
 
-Toggles for match case, whole word and the current folder work in every mode. The query also understands `path:`, `tag:`, `-exclude`, `"exact phrase"`, `/regex/`, and the mode prefixes `f:` `c:` `w:` `e:` `r:` `s:`.
+- One search box for titles, aliases, folders and note text, ranked together.
+- Finds notes from typos (`conecpt` → "concept"), scattered letters (`nvr splt` → "Never split the difference") and word starts (`obs se al` → "Obsidian search alternatives research").
+- Results grouped by note: highlighted title, folder, match count, and the matching lines with a heading breadcrumb.
+- Live preview of the match, rendered by Obsidian's own Markdown renderer, with the line marked.
+- A pop-up and a side panel tab next to Files, Search and Bookmarks, sharing one index.
+- Results update on every keystroke; the index lives in a background worker, so typing never waits.
+- Optional Cmd/Ctrl+Shift+F in place of Obsidian's search, per vault.
+- A side-by-side comparison with Omnisearch, when Omnisearch is installed.
 
-## Results
+## Search modes
 
-Results are grouped by note: the title with matched letters highlighted, the folder, a match count, and the matching lines with a heading breadcrumb. The preview renders the section around the match with Obsidian's own renderer and marks the line. The pop-up shows the preview on the right; the side panel shows it below.
+| Mode | What it matches | Example |
+| --- | --- | --- |
+| **Smart** (default) | Titles, word starts and note text together. Title hits weigh more, and notes that use the exact phrase more often rank higher. | `tactical empathy` |
+| **Exact** | The literal text, like find in files. | `accusation audit` |
+| **Files** | File names, aliases and folders, scored like VS Code's Cmd+P. Letters only need to appear in order. | `nvr splt` |
+| **Content** | Note text, tolerant of typos and partial words, with a bonus when the words are close together. | `hedgehog conecpt` |
+| **Word prefixes** | Each word you type starts a word in a title or line, in order. | `obs se al` |
+| **Regex** | A JavaScript regular expression, line by line. | `fly\w+ builds` |
+
+Match case, whole word and the current-folder scope are toggles in every mode. A query also understands `path:`, `tag:`, `-exclude`, `"exact phrase"`, `/regex/`, and the mode prefixes `s:` `e:` `f:` `c:` `w:` `r:`.
+
+## Usage
+
+Open the pop-up from the ribbon icon or **Better Search: Open search**. Open the side panel from its tab in the left sidebar or **Better Search: Open search in the side panel**.
+
+A click on a result selects it and shows it in the preview. A double-click, the ↗ button at the end of the row, or Enter opens the note at that line with the match highlighted.
 
 | Key | Action |
 | --- | --- |
 | ↑ ↓ | Move by result line |
 | Cmd/Ctrl + ↑ ↓ | Jump by note |
-| Enter | Open the note at the line, with the match highlighted |
+| Enter | Open the note at the line |
 | Cmd/Ctrl + Enter | Open in a new tab |
 | Shift + Enter | Open in a split |
 | Alt + Enter | Insert a link to the note |
 | Tab, Shift + Tab | Next or previous mode |
-| Cmd/Ctrl + 1–6 | Pick a mode |
+| Cmd/Ctrl + 1–6 | Smart, Exact, Files, Content, Word prefixes, Regex |
 | Alt + C, Alt + W | Match case, whole word |
 
-## Commands
+Commands:
 
-- Better Search: Open search (pop-up)
-- Better Search: Open search in the side panel
-- Better Search: Search for the selected text
-- Better Search: Search file names
-- Better Search: Search note content
+- **Open search** (pop-up)
+- **Open search in the side panel**
+- **Search for the selected text**
+- **Search file names**
+- **Search note content**
+- **Compare with Omnisearch** (only when Omnisearch is installed): both result lists side by side, each note marked with its rank in the other list.
 
-Suggested hotkeys: Cmd+O for the pop-up, Cmd+Shift+F for the panel.
+No default hotkeys are assigned. In **Settings → Better Search → Cmd/Ctrl+Shift+F**, the key can open the Better Search pop-up or side panel instead of Obsidian's search. The setting applies only to the vault where it is set and leaves Obsidian's hotkey file unchanged.
 
-## How it works
+## Settings
 
-The index is built in a Web Worker from the vault's Markdown files and kept up to date on edit, rename and delete. Searching never blocks typing. Files in Settings › Files and links › Excluded files are left out. On a vault of about 400 notes, indexing takes about half a second and a search takes a few milliseconds per keystroke.
+- Default mode
+- Cmd/Ctrl+Shift+F: Obsidian's search, the pop-up, or the side panel
+- Number of notes shown and matching lines per note
+- Preview in the pop-up and in the side panel
+- Recent searches, with a button to clear them
+
+Files in **Settings → Files and links → Excluded files** are left out of the index.
+
+## Performance
+
+The index is built from the vault's Markdown files when Obsidian starts and kept current on edit, rename and delete. On a vault of about 400 notes, indexing takes about half a second and a search takes a few milliseconds per keystroke.
+
+## Installation
+
+### Community plugins
+
+After approval, install **Better Search** from **Settings → Community plugins → Browse**.
+
+### Manual installation
+
+Copy `main.js`, `manifest.json`, and `styles.css` into:
+
+```text
+<vault>/.obsidian/plugins/better-search/
+```
+
+Reload Obsidian and enable **Better Search**.
+
+## Privacy
+
+- No telemetry or analytics.
+- No network requests.
+- No remote code loading.
+- Better Search reads the vault's Markdown notes to build its index in memory. It writes nothing to notes. Its settings and recent searches are stored in the plugin's `data.json`.
+- **Compare with Omnisearch** calls Omnisearch's public API inside Obsidian; nothing leaves the device.
 
 ## Development
+
+Requirements: Node.js 18 or newer and npm.
 
 ```bash
 npm install
 npm run check
 ```
 
-`npm run check` runs the unit tests, build, lint and release validation. `npm run test:obsidian` starts an isolated Obsidian against a throwaway vault and drives the UI; see `tests/obsidian-runtime.mjs`. `bench/README.md` explains the ranking benchmark.
+`npm run check` runs the unit tests, build, lint and release validation. The production release consists of `main.js`, `manifest.json`, and `styles.css`.
 
-The Files mode scorer is a port of VS Code's `fuzzyScorer.ts` (MIT, Microsoft Corporation).
+`npm run test:obsidian` tests the installed desktop app in an isolated temporary vault. Set `OBSIDIAN_EXECUTABLE` to its executable. It types queries in every mode, checks ranking, highlights, the preview, opening at a line, mouse selection, Cmd/Ctrl+Shift+F and the side panel, and measures the time per keystroke. `BS_FIXTURE_VAULT` copies the notes of a real vault, read only, into the test vault, with `BS_SCENARIOS` naming matching scenarios. On macOS the app starts hidden; set `BETTER_SEARCH_TEST_VISIBLE=1` to show it.
 
-## License
+`node tests/compare-omnisearch.mjs` runs a query file against Better Search and the installed Omnisearch plugin in the same isolated setup. `bench/README.md` explains the ranking benchmark.
 
-0BSD
+## License and acknowledgements
+
+Better Search is licensed under the [Zero-Clause BSD license](LICENSE).
+
+The Files mode scorer is adapted from Visual Studio Code's quick-open scorer (MIT License, Copyright (c) Microsoft Corporation). See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+---
+
+<div align="center">
+  <h3>Made by <a href="https://www.gabrielbacha.com/?utm_source=obsidian_community&amp;utm_medium=referral&amp;utm_campaign=obsidian_assets&amp;utm_content=better_search_readme_footer">Gabriel Bacha</a> at <a href="https://mindfulapps.xyz/?utm_source=obsidian_community&amp;utm_medium=referral&amp;utm_campaign=obsidian_assets&amp;utm_content=better_search_readme_footer">Mindful Apps</a></h3>
+  <p>
+    <a href="https://basestudio.dev/?utm_source=obsidian_community&amp;utm_medium=referral&amp;utm_campaign=obsidian_assets&amp;utm_content=better_search_readme_footer"><strong>BaseStudio</strong></a>
+    &nbsp;·&nbsp;
+    <a href="https://mindfulapps.xyz/obsidian/?utm_source=obsidian_community&amp;utm_medium=referral&amp;utm_campaign=obsidian_assets&amp;utm_content=better_search_readme_footer"><strong>More Obsidian plugins</strong></a>
+    &nbsp;·&nbsp;
+    <a href="https://github.com/gabrielbacha/Obsidian-Better-Search/issues/new?template=feature_request.yml"><strong>Request a feature</strong></a>
+  </p>
+</div>

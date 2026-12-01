@@ -74,7 +74,7 @@ try {
 
 	for (const [i, s] of scenarios.entries()) {
 		const input = page.locator('.bsearch-modal .bsearch-input');
-		await page.locator(`.bsearch-modal .bsearch-chip:nth-child(${['smart', 'files', 'content', 'prefix', 'exact', 'regex'].indexOf(s.mode) + 1})`).click();
+		await page.locator(`.bsearch-modal .bsearch-chip:nth-child(${['smart', 'exact', 'files', 'content', 'prefix', 'regex'].indexOf(s.mode) + 1})`).click();
 		await input.fill('');
 		await input.pressSequentially(s.query, { delay: 25 });
 		await page.waitForFunction(q => {
