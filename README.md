@@ -5,6 +5,8 @@ Fast fuzzy search for Obsidian notes, file names and content, VS Code-style. Typ
 <div align="center">
   <h3>Made by <a href="https://www.gabrielbacha.com/?utm_source=obsidian_community&amp;utm_medium=referral&amp;utm_campaign=obsidian_assets&amp;utm_content=better_search_readme_header">Gabriel Bacha</a> at <a href="https://mindfulapps.xyz/?utm_source=obsidian_community&amp;utm_medium=referral&amp;utm_campaign=obsidian_assets&amp;utm_content=better_search_readme_header">Mindful Apps</a></h3>
   <p>
+    <a href="https://mindfulapps.xyz/better-search/?utm_source=obsidian_community&amp;utm_medium=referral&amp;utm_campaign=obsidian_assets&amp;utm_content=better_search_readme_header"><strong>Plugin page</strong></a>
+    &nbsp;·&nbsp;
     <a href="https://basestudio.dev/?utm_source=obsidian_community&amp;utm_medium=referral&amp;utm_campaign=obsidian_assets&amp;utm_content=better_search_readme_header"><strong>BaseStudio</strong></a>
     &nbsp;·&nbsp;
     <a href="https://mindfulapps.xyz/obsidian/?utm_source=obsidian_community&amp;utm_medium=referral&amp;utm_campaign=obsidian_assets&amp;utm_content=better_search_readme_header"><strong>More Obsidian plugins</strong></a>
@@ -136,6 +138,8 @@ The Files mode scorer is adapted from Visual Studio Code's quick-open scorer (MI
 <div align="center">
   <h3>Made by <a href="https://www.gabrielbacha.com/?utm_source=obsidian_community&amp;utm_medium=referral&amp;utm_campaign=obsidian_assets&amp;utm_content=better_search_readme_footer">Gabriel Bacha</a> at <a href="https://mindfulapps.xyz/?utm_source=obsidian_community&amp;utm_medium=referral&amp;utm_campaign=obsidian_assets&amp;utm_content=better_search_readme_footer">Mindful Apps</a></h3>
   <p>
+    <a href="https://mindfulapps.xyz/better-search/?utm_source=obsidian_community&amp;utm_medium=referral&amp;utm_campaign=obsidian_assets&amp;utm_content=better_search_readme_footer"><strong>Plugin page</strong></a>
+    &nbsp;·&nbsp;
     <a href="https://basestudio.dev/?utm_source=obsidian_community&amp;utm_medium=referral&amp;utm_campaign=obsidian_assets&amp;utm_content=better_search_readme_footer"><strong>BaseStudio</strong></a>
     &nbsp;·&nbsp;
     <a href="https://mindfulapps.xyz/obsidian/?utm_source=obsidian_community&amp;utm_medium=referral&amp;utm_campaign=obsidian_assets&amp;utm_content=better_search_readme_footer"><strong>More Obsidian plugins</strong></a>
