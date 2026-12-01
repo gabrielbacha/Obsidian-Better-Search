@@ -94,20 +94,25 @@ export function expand(index: SearchIndex, word: string, exactOnly = false): Exp
 				offer(t, 0.9 * Math.pow(word.length / len, 0.25));
 			}
 		}
-		if (word.length >= 4) {
+		if (word.length >= 3) {
+			// Three letters: only dropped letters ("wrk" → "work"), with the same
+			// first letter and at most two letters missing. One edit is too loose
+			// at that length ("the" → "she").
+			const short = word.length === 3;
 			const maxEdits = word.length >= 8 ? 2 : 1;
+			const maxMissing = short ? 2 : 4;
 			const text = index.termText;
 			for (let t = 0; t < text.length; t++) {
 				if ((index.df[t] ?? 0) === 0) continue;
 				const term = text[t] ?? '';
 				const diff = term.length - word.length;
-				if (diff >= -maxEdits && diff <= maxEdits) {
+				if (!short && diff >= -maxEdits && diff <= maxEdits) {
 					if (term[0] === word[0] || term[1] === word[1]) {
 						const d = editDistance(word, term, maxEdits);
 						if (d > 0 && d <= maxEdits) offer(t, d === 1 ? 0.7 : 0.45);
 					}
 				}
-				if (diff > 0 && diff <= 4 && term[0] === word[0] && isSubsequence(word, term)) offer(t, 0.6 * (word.length / term.length));
+				if (diff > 0 && diff <= maxMissing && term[0] === word[0] && isSubsequence(word, term)) offer(t, 0.6 * (word.length / term.length));
 			}
 		}
 	}

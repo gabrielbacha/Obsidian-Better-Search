@@ -13,6 +13,12 @@ Fast fuzzy search for Obsidian notes, file names and content, VS Code-style. Typ
   </p>
 </div>
 
+## Screenshots
+
+![Better Search pop-up: a typo query finds every note about deep work, with matching lines and a preview](Screenshot1.png)
+
+![Better Search side panel next to the file explorer, with the preview below the results](Screenshot2.png)
+
 ## Features
 
 - One search box for titles, aliases, folders and note text, ranked together.
