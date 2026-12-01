@@ -1,5 +1,5 @@
 // Better Search: VS Code-quality search for Obsidian.
-import { MarkdownView, Plugin } from 'obsidian';
+import { MarkdownView, Platform, Plugin } from 'obsidian';
 import { VaultIndexer } from './index/vault-indexer';
 import { BetterSearchSettingTab, type BetterSearchSettings, DEFAULT_SETTINGS } from './settings';
 import type { SearchController } from './ui/controller';
@@ -39,7 +39,25 @@ export default class BetterSearchPlugin extends Plugin {
 		this.addCommand({ id: 'search-files', name: 'Search file names', callback: () => this.openModal(undefined, 'files') });
 		this.addCommand({ id: 'search-content', name: 'Search note content', callback: () => this.openModal(undefined, 'content') });
 
-		this.app.workspace.onLayoutReady(() => void this.indexer.start(this));
+		// Cmd/Ctrl+Shift+F, when the setting asks for it. A capture listener on
+		// the window sees the key before Obsidian's hotkeys, so this wins over
+		// core search in this vault without touching hotkeys.json, which every
+		// vault shares.
+		const onKey = (e: KeyboardEvent) => {
+			if (this.settings.searchKey === 'off' || e.code !== 'KeyF' || !e.shiftKey || e.altKey) return;
+			if (!(Platform.isMacOS ? e.metaKey && !e.ctrlKey : e.ctrlKey && !e.metaKey)) return;
+			e.preventDefault();
+			e.stopImmediatePropagation();
+			if (this.settings.searchKey === 'panel') void this.openPanel();
+			else this.openModal(this.selection() || undefined);
+		};
+		this.registerDomEvent(window, 'keydown', onKey, { capture: true });
+		this.registerEvent(this.app.workspace.on('window-open', w => this.registerDomEvent(w.win, 'keydown', onKey, { capture: true })));
+
+		this.app.workspace.onLayoutReady(() => {
+			void this.indexer.start(this);
+			void this.addSidebarTab();
+		});
 	}
 
 	onunload(): void {
@@ -50,9 +68,19 @@ export default class BetterSearchPlugin extends Plugin {
 		new SearchModal(this.app, this, { ...(query ? { query } : {}), ...(mode ? { mode } : {}) }).open();
 	}
 
+	/** Put a tab next to Files, Search and Bookmarks once, without switching to it. */
+	private async addSidebarTab(): Promise<void> {
+		if (this.settings.sidebarTabAdded) return;
+		if (!this.app.workspace.getLeavesOfType(VIEW_TYPE).length) {
+			await this.app.workspace.getLeftLeaf(false)?.setViewState({ type: VIEW_TYPE, active: false });
+		}
+		this.settings.sidebarTabAdded = true;
+		await this.saveSettings();
+	}
+
 	async openPanel(): Promise<void> {
 		const existing = this.app.workspace.getLeavesOfType(VIEW_TYPE)[0];
-		const leaf = existing ?? this.app.workspace.getRightLeaf(false);
+		const leaf = existing ?? this.app.workspace.getLeftLeaf(false);
 		if (!leaf) return;
 		if (!existing) await leaf.setViewState({ type: VIEW_TYPE, active: true });
 		await this.app.workspace.revealLeaf(leaf);

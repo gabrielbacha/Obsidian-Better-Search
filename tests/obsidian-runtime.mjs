@@ -115,6 +115,37 @@ try {
 		}
 	}
 
+	// Mouse: a click selects and previews without opening, a double-click opens.
+	{
+		const input = page.locator('.bsearch-modal .bsearch-input');
+		const first = scenarios[0];
+		await page.locator('.bsearch-modal .bsearch-chip:nth-child(1)').click();
+		await input.fill('');
+		// Rest the mouse over the bottom of the list while typing.
+		const box = await page.locator('.bsearch-modal .bsearch-results').boundingBox();
+		await page.mouse.move(box.x + box.width / 2, box.y + box.height - 20);
+		await input.pressSequentially(first.query, { delay: 25 });
+		await page.waitForTimeout(300);
+		const selectedIndex = await page.evaluate(() => [...document.querySelectorAll('.bsearch-modal .bsearch-item')].findIndex(e => e.classList.contains('is-selected')));
+		check(selectedIndex === 0, `typing with the mouse over the list keeps the best match selected (selected row ${selectedIndex})`);
+		const lines = page.locator('.bsearch-modal .bsearch-line');
+		if (await lines.count()) {
+			await lines.first().click();
+			await page.waitForTimeout(300);
+			const after = await page.evaluate(() => ({
+				open: Boolean(document.querySelector('.bsearch-modal')),
+				selected: document.querySelector('.bsearch-modal .bsearch-line')?.classList.contains('is-selected'),
+				focus: document.activeElement?.classList.contains('bsearch-input'),
+			}));
+			check(after.open && after.selected && after.focus, `click selects a line and keeps the pop-up open (open ${after.open}, selected ${after.selected}, input focused ${after.focus})`);
+			await lines.first().dblclick();
+			await page.locator('.bsearch-modal').waitFor({ state: 'detached' });
+			const opened = await page.evaluate(() => app.workspace.activeEditor?.file?.basename);
+			check(opened === first.top, `double-click opened "${opened}"`);
+			await openModal();
+		}
+	}
+
 	// Keystroke timings inside Obsidian, Smart mode, read from the stats line.
 	const timings = [];
 	const input = page.locator('.bsearch-modal .bsearch-input');
@@ -144,6 +175,35 @@ try {
 	const panelTop = await page.locator('.bsearch-panel .bsearch-note .bsearch-title').first().textContent();
 	check(panelTop === first.top, `panel "${first.query}" → "${panelTop}"`);
 	await shot('20-panel');
+
+	// Left sidebar tab, added once on first load.
+	const inLeft = await page.evaluate(() => app.workspace.getLeavesOfType('better-search-view').some(l => l.getRoot() === app.workspace.leftSplit));
+	check(inLeft, 'Better Search has a tab in the left sidebar');
+
+	// Cmd/Ctrl+Shift+F: Obsidian's search while the setting is off, Better Search when on.
+	await page.keyboard.press('Escape');
+	const pressSearchKey = async () => {
+		await focusMain();
+		await page.evaluate(() => app.workspace.getLeavesOfType('markdown')[0] && app.workspace.setActiveLeaf(app.workspace.getLeavesOfType('markdown')[0], { focus: true }));
+		await page.keyboard.press(process.platform === 'darwin' ? 'Meta+Shift+F' : 'Control+Shift+F');
+		await page.waitForTimeout(500);
+		return page.evaluate(() => ({
+			modal: Boolean(document.querySelector('.bsearch-modal')),
+			core: app.workspace.getLeavesOfType('search').some(l => l.view.containerEl.isShown()),
+		}));
+	};
+	const off = await pressSearchKey();
+	check(!off.modal && off.core, `setting off: the key opens Obsidian's search (core ${off.core}, Better Search ${off.modal})`);
+	await page.evaluate(async () => {
+		const p = app.plugins.getPlugin('better-search');
+		p.settings.searchKey = 'modal';
+		await p.saveSettings();
+		app.workspace.leftSplit.collapse();
+	});
+	const on = await pressSearchKey();
+	check(on.modal, `setting on: the key opens the Better Search pop-up (Better Search ${on.modal})`);
+	await shot('21-search-key');
+	await page.keyboard.press('Escape');
 
 	check(errors.length === 0, `no renderer errors (${errors.length})`);
 } finally {

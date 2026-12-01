@@ -47,6 +47,7 @@ export class SearchController {
 	private selected = -1;
 	private expanded = new Set<string>();
 	private last: SearchResponse | null = null;
+	private lastSearchKey = '';
 	private timer = 0;
 
 	constructor(private app: App, private plugin: BetterSearchPlugin, parent: HTMLElement, private owner: Component, private host: ControllerHost, initial?: Partial<SearchState>) {
@@ -128,6 +129,7 @@ export class SearchController {
 		const query = this.state.query.trim();
 		if (!query) {
 			this.last = null;
+			this.lastSearchKey = '';
 			this.renderEmpty();
 			return;
 		}
@@ -143,7 +145,11 @@ export class SearchController {
 		// null: a newer query replaced this one; keep the current list on screen.
 		if (!response || query !== this.state.query.trim()) return;
 		this.last = response;
-		this.renderResults(response);
+		// A new query or mode starts at the best match; a refresh of the same search keeps the selection.
+		const key = `${this.state.mode}\u0000${query}\u0000${this.state.matchCase}\u0000${this.state.wholeWord}\u0000${folder}`;
+		const keepSelection = key === this.lastSearchKey;
+		this.lastSearchKey = key;
+		this.renderResults(response, keepSelection);
 	}
 
 	// ── Rendering ───────────────────────────────────────────────────────────
@@ -211,8 +217,8 @@ export class SearchController {
 		this.preview?.clear();
 	}
 
-	private renderResults(response: SearchResponse): void {
-		const keep = this.items[this.selected];
+	private renderResults(response: SearchResponse, keepSelection = true): void {
+		const keep = keepSelection ? this.items[this.selected] : undefined;
 		const keepKey = keep && 'result' in keep ? `${keep.result.path}#${keep.kind === 'line' ? keep.line.line : -1}` : '';
 		this.listEl.empty();
 		this.items = [];
@@ -267,13 +273,27 @@ export class SearchController {
 		this.select(again >= 0 ? again : 0);
 	}
 
+	/**
+	 * Recent searches and notes act on click. A result is only selected and
+	 * previewed on click; it opens on double-click, its open button or Enter.
+	 */
 	private addItem(item: Item): void {
 		const index = this.items.length;
 		this.items.push(item);
-		item.el.addEventListener('mousemove', () => {
-			if (this.selected !== index) this.select(index, false);
+		// Keep focus in the search box so the keyboard keeps working after a click.
+		item.el.addEventListener('mousedown', e => e.preventDefault());
+		if (!('result' in item)) {
+			item.el.addEventListener('click', e => void this.openItem(item, targetFor(e)));
+			return;
+		}
+		const open = item.el.createEl('button', { cls: 'bsearch-open clickable-icon', attr: { type: 'button', 'aria-label': 'Open note' } });
+		setIcon(open, 'arrow-up-right');
+		open.addEventListener('click', e => {
+			e.stopPropagation();
+			void this.openItem(item, targetFor(e));
 		});
-		item.el.addEventListener('click', e => void this.openItem(item, targetFor(e)));
+		item.el.addEventListener('click', () => this.select(index, false));
+		item.el.addEventListener('dblclick', e => void this.openItem(item, targetFor(e)));
 	}
 
 	private select(index: number, scroll = true): void {
@@ -296,6 +316,8 @@ export class SearchController {
 		hint('↑↓', 'move');
 		hint(`${MOD}↑↓`, 'jump note');
 		hint('↵', 'open');
+		hint('Click', 'preview');
+		hint('Double-click', 'open');
 		hint(`${MOD}↵`, 'new tab');
 		hint('⇧↵', 'split');
 		hint(Platform.isMacOS ? '⌥↵' : 'Alt+↵', 'insert link');

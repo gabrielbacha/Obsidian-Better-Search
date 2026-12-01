@@ -28,6 +28,10 @@ export interface BetterSearchSettings {
 	showPreview: boolean;
 	panelPreview: boolean;
 	recentQueries: string[];
+	/** What Cmd/Ctrl+Shift+F opens. 'off' leaves Obsidian's own search on that key. */
+	searchKey: 'off' | 'modal' | 'panel';
+	/** The left sidebar tab is added once; after that the user's layout decides. */
+	sidebarTabAdded: boolean;
 }
 
 export const DEFAULT_SETTINGS: BetterSearchSettings = {
@@ -37,6 +41,8 @@ export const DEFAULT_SETTINGS: BetterSearchSettings = {
 	showPreview: true,
 	panelPreview: true,
 	recentQueries: [],
+	searchKey: 'off',
+	sidebarTabAdded: false,
 };
 
 export class BetterSearchSettingTab extends PluginSettingTab {
@@ -60,6 +66,18 @@ export class BetterSearchSettingTab extends PluginSettingTab {
 					save();
 				});
 			});
+		new Setting(containerEl)
+			.setName('Cmd/Ctrl+Shift+F')
+			.setDesc("Open Better Search with Obsidian's search-in-all-files key. Only in this vault; Obsidian's search keeps the key in vaults without this plugin.")
+			.addDropdown(d => d
+				.addOption('off', "Obsidian's search (unchanged)")
+				.addOption('modal', 'Better Search pop-up')
+				.addOption('panel', 'Better Search side panel')
+				.setValue(s.searchKey)
+				.onChange(v => {
+					s.searchKey = v as BetterSearchSettings['searchKey'];
+					save();
+				}));
 		new Setting(containerEl)
 			.setName('Notes shown')
 			.setDesc('Maximum number of notes in the result list.')
