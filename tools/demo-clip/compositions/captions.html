@@ -1,0 +1,83 @@
+<template>
+  <style>
+    @font-face {
+      font-family: "Inter Variable";
+      src: url("assets/fonts/inter-latin.woff2") format("woff2");
+      font-weight: 100 900;
+      font-style: normal;
+      font-display: swap;
+    }
+    #root {
+      position: absolute;
+      inset: 0;
+      font-family: "Inter Variable", "Inter", sans-serif;
+    }
+    #band {
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 1920px;
+      height: 180px;
+      background: var(--color-band, #161616);
+    }
+    .cap {
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 1920px;
+      height: 180px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+    .main {
+      font-size: 64px;
+      font-weight: 700;
+      letter-spacing: -0.03em;
+      line-height: 76px;
+      color: #f4f4f4;
+      white-space: nowrap;
+    }
+    .sub {
+      font-size: 42px;
+      font-weight: 500;
+      letter-spacing: -0.02em;
+      line-height: 52px;
+      color: #c4b9ff;
+      white-space: nowrap;
+    }
+  </style>
+  <div id="root" data-composition-id="captions" data-width="1920" data-height="1080">
+    <div id="band"></div>
+    <div id="c1" class="clip cap" data-start="0" data-duration="3.658" data-track-index="0">
+      <div class="main" id="c1-main" data-var-text="c1-main">Better Search for Obsidian</div>
+      <div class="sub" id="c1-sub" data-var-text="c1-sub">Fast fuzzy search, VS Code-style</div>
+    </div>
+    <div id="c2" class="clip cap" data-start="3.658" data-duration="2.666" data-track-index="0">
+      <div class="main" id="c2-main" data-var-text="c2-main">Type with a typo</div>
+      <div class="sub" id="c2-sub" data-var-text="c2-sub">“deep wrk” still finds Deep Work</div>
+    </div>
+    <div id="c3" class="clip cap" data-start="6.325" data-duration="3.144" data-track-index="0">
+      <div class="main" id="c3-main" data-var-text="c3-main">Every matching line, grouped by note</div>
+      <div class="sub" id="c3-sub" data-var-text="c3-sub">The preview follows you</div>
+    </div>
+    <div id="c4" class="clip cap" data-start="9.469" data-duration="4.422" data-track-index="0">
+      <div class="main" id="c4-main" data-var-text="c4-main">Files mode: a few letters are enough</div>
+      <div class="sub" id="c4-sub" data-var-text="c4-sub">“nvr splt” → Never Split the Difference</div>
+    </div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    tl.fromTo("#c1-main", { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.28, ease: "power3.out" }, 0.05);
+    tl.fromTo("#c1-sub", { opacity: 0, y: 10 }, { opacity: 1, y: 0, duration: 0.28, ease: "power3.out" }, 1.462);
+    tl.fromTo("#c2-main", { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.28, ease: "power3.out" }, 3.708);
+    tl.fromTo("#c2-sub", { opacity: 0, y: 10 }, { opacity: 1, y: 0, duration: 0.28, ease: "power3.out" }, 4.724);
+    tl.fromTo("#c3-main", { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.28, ease: "power3.out" }, 6.375);
+    tl.fromTo("#c3-sub", { opacity: 0, y: 10 }, { opacity: 1, y: 0, duration: 0.28, ease: "power3.out" }, 7.325);
+    tl.fromTo("#c4-main", { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.28, ease: "power3.out" }, 9.519);
+    tl.fromTo("#c4-sub", { opacity: 0, y: 10 }, { opacity: 1, y: 0, duration: 0.28, ease: "power3.out" }, 12.191);
+    window.__timelines["captions"] = tl;
+  </script>
+</template>

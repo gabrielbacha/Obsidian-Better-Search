@@ -14,6 +14,7 @@ export default defineConfig(
 		'vitest.config.ts',
 		'bench/**',
 		'tests/**',
+		'tools/**',
 		'test-results/**',
 		'versions.json',
 		'main.js',

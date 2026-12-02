@@ -17,6 +17,10 @@ Fast fuzzy search for Obsidian notes, file names and content, VS Code-style. Typ
   </p>
 </div>
 
+## Demo
+
+![Better Search: open it from the command palette, type "deep wrk" and find every note about deep work, then find "Never Split the Difference" from "nvr splt" in Files mode](demo.gif)
+
 ## Screenshots
 
 ![Better Search pop-up: a typo query finds every note about deep work, with matching lines and a preview](Screenshot1.png)
