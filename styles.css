@@ -35,6 +35,7 @@
 .bsearch-panel .bsearch-bar {
 	margin: var(--size-4-2);
 	padding: 0 var(--size-4-1) 0 var(--size-4-2);
+	row-gap: 0;
 	border: 1px solid var(--background-modifier-border);
 	border-radius: var(--input-radius);
 	background: var(--background-modifier-form-field);
@@ -49,8 +50,8 @@
 .bsearch-input.bsearch-input,
 .bsearch-input.bsearch-input:focus,
 .bsearch-input.bsearch-input:hover {
-	flex: 1;
-	min-width: 0;
+	flex: 1 1 10em;
+	min-width: 10em;
 	border: none;
 	background: transparent;
 	box-shadow: none;
@@ -63,6 +64,11 @@
 .bsearch-toggles {
 	display: flex;
 	gap: 2px;
+	/* On a narrow bar the toggles wrap below the search box and stay at the right. */
+	margin-left: auto;
+}
+.bsearch-bar {
+	flex-wrap: wrap;
 }
 .bsearch-toggle.is-active {
 	color: var(--text-on-accent);
@@ -70,6 +76,17 @@
 }
 .bsearch-toggle.is-active:hover {
 	background-color: var(--interactive-accent-hover);
+}
+/* A toggle that shows its name next to the icon. */
+.bsearch-toggle-labeled.clickable-icon {
+	gap: var(--size-2-2);
+	width: auto;
+	padding-inline: var(--size-4-2);
+	white-space: nowrap;
+	font-size: var(--font-ui-smaller);
+}
+.bsearch-toggle-labeled:not(.is-active) {
+	box-shadow: 0 0 0 1px var(--background-modifier-border);
 }
 /* The info button of the focused-folder toggle (works with Folder Toolkit). */
 .bsearch-info.clickable-icon {

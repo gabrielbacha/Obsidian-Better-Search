@@ -70,7 +70,7 @@ export class SearchController {
 			matchCase: this.toggle(toggleBox, 'case-sensitive', `Match case (${Platform.isMacOS ? '⌥' : 'Alt+'}C)`, 'matchCase'),
 			wholeWord: this.toggle(toggleBox, 'whole-word', `Whole word, no fuzzy matching (${Platform.isMacOS ? '⌥' : 'Alt+'}W)`, 'wholeWord'),
 			currentFolder: this.toggle(toggleBox, 'folder-search', 'Only the folder of the active note', 'currentFolder'),
-			focusedFolder: this.toggle(toggleBox, 'focus', FOCUSED_FOLDER_LABEL, 'focusedFolder'),
+			focusedFolder: this.toggle(toggleBox, 'focus', FOCUSED_FOLDER_LABEL, 'focusedFolder', 'Focused folder only'),
 		};
 		const info = toggleBox.createEl('button', { cls: 'bsearch-info clickable-icon', attr: { type: 'button', 'aria-label': 'About the focused-folder search (works with Folder Toolkit)' } });
 		setIcon(info, 'info');
@@ -192,9 +192,14 @@ export class SearchController {
 		this.inputEl.placeholder = this.state.mode === 'regex' ? 'Regular expression…' : `Search ${MODE_LABELS[this.state.mode].toLowerCase()}…`;
 	}
 
-	private toggle(parent: HTMLElement, icon: string, label: string, key: ToggleKey): HTMLElement {
+	/** `text`, when given, shows next to the icon, for a toggle whose icon alone does not say what it does. */
+	private toggle(parent: HTMLElement, icon: string, label: string, key: ToggleKey, text?: string): HTMLElement {
 		const el = parent.createEl('button', { cls: 'bsearch-toggle clickable-icon', attr: { type: 'button', 'aria-label': label } });
 		setIcon(el, icon);
+		if (text) {
+			el.addClass('bsearch-toggle-labeled');
+			el.createSpan({ cls: 'bsearch-toggle-text', text });
+		}
 		setTooltip(el, label);
 		el.addEventListener('click', () => this.flip(key));
 		return el;
