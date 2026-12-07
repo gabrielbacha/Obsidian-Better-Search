@@ -35,7 +35,6 @@
 .bsearch-panel .bsearch-bar {
 	margin: var(--size-4-2);
 	padding: 0 var(--size-4-1) 0 var(--size-4-2);
-	row-gap: 0;
 	border: 1px solid var(--background-modifier-border);
 	border-radius: var(--input-radius);
 	background: var(--background-modifier-form-field);
@@ -76,6 +75,13 @@
 }
 .bsearch-toggle.is-active:hover {
 	background-color: var(--interactive-accent-hover);
+}
+.bsearch-panel .bsearch-toggles {
+	margin: 0 var(--size-4-2) var(--size-4-2);
+	align-items: center;
+}
+.bsearch-panel .bsearch-toggles .bsearch-toggle-labeled {
+	margin-left: auto;
 }
 /* A toggle that shows its name next to the icon. */
 .bsearch-toggle-labeled.clickable-icon {

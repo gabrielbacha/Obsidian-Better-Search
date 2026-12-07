@@ -65,7 +65,8 @@ export class SearchController {
 		setIcon(bar.createDiv({ cls: 'bsearch-bar-icon' }), 'search');
 		this.inputEl = bar.createEl('input', { cls: 'bsearch-input', attr: { type: 'text', spellcheck: 'false', placeholder: 'Search notes…', 'aria-label': 'Search' } });
 		this.inputEl.value = this.state.query;
-		const toggleBox = bar.createDiv({ cls: 'bsearch-toggles' });
+		// The side panel is narrow, so its toggles get their own row under the search box.
+		const toggleBox = (host.layout === 'panel' ? this.el : bar).createDiv({ cls: 'bsearch-toggles' });
 		this.toggles = {
 			matchCase: this.toggle(toggleBox, 'case-sensitive', `Match case (${Platform.isMacOS ? '⌥' : 'Alt+'}C)`, 'matchCase'),
 			wholeWord: this.toggle(toggleBox, 'whole-word', `Whole word, no fuzzy matching (${Platform.isMacOS ? '⌥' : 'Alt+'}W)`, 'wholeWord'),
