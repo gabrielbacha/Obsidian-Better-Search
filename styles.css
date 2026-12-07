@@ -71,6 +71,18 @@
 .bsearch-toggle.is-active:hover {
 	background-color: var(--interactive-accent-hover);
 }
+/* The info button of the focused-folder toggle (works with Folder Toolkit). */
+.bsearch-info.clickable-icon {
+	padding: var(--size-2-1);
+	color: var(--text-faint);
+}
+.bsearch-info.clickable-icon svg {
+	width: var(--icon-xs);
+	height: var(--icon-xs);
+}
+.bsearch-ft-status {
+	color: var(--text-muted);
+}
 
 /* ── Mode chips ───────────────────────────────────────────────────────── */
 .bsearch-modes {

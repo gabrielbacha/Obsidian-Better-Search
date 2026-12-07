@@ -1,5 +1,6 @@
 // Better Search: VS Code-quality search for Obsidian.
-import { MarkdownView, Platform, Plugin } from 'obsidian';
+import { type EventRef, MarkdownView, Platform, Plugin } from 'obsidian';
+import { FOCUS_CHANGE_EVENT } from './folder-toolkit';
 import { VaultIndexer } from './index/vault-indexer';
 import { BetterSearchSettingTab, type BetterSearchSettings, DEFAULT_SETTINGS } from './settings';
 import type { SearchController } from './ui/controller';
@@ -64,6 +65,11 @@ export default class BetterSearchPlugin extends Plugin {
 		};
 		this.registerDomEvent(window, 'keydown', onKey, { capture: true });
 		this.registerEvent(this.app.workspace.on('window-open', w => this.registerDomEvent(w.win, 'keydown', onKey, { capture: true })));
+
+		// Follow Folder Toolkit's focused folder while a search is open.
+		this.registerEvent((this.app.workspace as unknown as { on(name: string, callback: () => void): EventRef }).on(FOCUS_CHANGE_EVENT, () => {
+			for (const c of this.controllers) c.refresh();
+		}));
 
 		this.app.workspace.onLayoutReady(() => {
 			void this.indexer.start(this);

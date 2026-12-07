@@ -3,7 +3,9 @@
 import { type App, type Component, Platform, setIcon, setTooltip, TFile } from 'obsidian';
 import { SEARCH_MODES, type LineMatch, type NoteResult, type Range, type SearchMode, type SearchResponse } from '../engine/types';
 import type BetterSearchPlugin from '../main';
+import { folderToolkitStatus } from '../folder-toolkit';
 import { MODE_HINTS, MODE_LABELS } from '../settings';
+import { FolderToolkitInfoModal } from './folder-toolkit-modal';
 import { insertLink, openResult, type OpenTarget } from './open';
 import { Preview } from './preview';
 
@@ -17,6 +19,8 @@ export interface SearchState {
 	matchCase: boolean;
 	wholeWord: boolean;
 	currentFolder: boolean;
+	/** Only the folder focused in Folder Toolkit. */
+	focusedFolder: boolean;
 }
 
 export interface ControllerHost {
@@ -27,6 +31,9 @@ export interface ControllerHost {
 	/** Called when the state changes, for the panel to persist it. */
 	onState?: (state: SearchState) => void;
 }
+
+type ToggleKey = 'matchCase' | 'wholeWord' | 'currentFolder' | 'focusedFolder';
+const FOCUSED_FOLDER_LABEL = 'Only the folder focused in Folder Toolkit';
 
 type Item =
 	| { kind: 'note'; result: NoteResult; el: HTMLElement }
@@ -39,7 +46,7 @@ export class SearchController {
 	readonly inputEl: HTMLInputElement;
 	state: SearchState;
 	private chips = new Map<SearchMode, HTMLElement>();
-	private toggles: Record<'matchCase' | 'wholeWord' | 'currentFolder', HTMLElement>;
+	private toggles: Record<ToggleKey, HTMLElement>;
 	private statsEl: HTMLElement;
 	private listEl: HTMLElement;
 	private preview: Preview | null = null;
@@ -51,7 +58,7 @@ export class SearchController {
 	private timer = 0;
 
 	constructor(private app: App, private plugin: BetterSearchPlugin, parent: HTMLElement, private owner: Component, private host: ControllerHost, initial?: Partial<SearchState>) {
-		this.state = { query: '', mode: plugin.settings.defaultMode, matchCase: false, wholeWord: false, currentFolder: false, ...initial };
+		this.state = { query: '', mode: plugin.settings.defaultMode, matchCase: false, wholeWord: false, currentFolder: false, focusedFolder: false, ...initial };
 		this.el = parent.createDiv({ cls: `bsearch bsearch-${host.layout}` });
 
 		const bar = this.el.createDiv({ cls: 'bsearch-bar' });
@@ -63,7 +70,13 @@ export class SearchController {
 			matchCase: this.toggle(toggleBox, 'case-sensitive', `Match case (${Platform.isMacOS ? '⌥' : 'Alt+'}C)`, 'matchCase'),
 			wholeWord: this.toggle(toggleBox, 'whole-word', `Whole word, no fuzzy matching (${Platform.isMacOS ? '⌥' : 'Alt+'}W)`, 'wholeWord'),
 			currentFolder: this.toggle(toggleBox, 'folder-search', 'Only the folder of the active note', 'currentFolder'),
+			focusedFolder: this.toggle(toggleBox, 'focus', FOCUSED_FOLDER_LABEL, 'focusedFolder'),
 		};
+		const info = toggleBox.createEl('button', { cls: 'bsearch-info clickable-icon', attr: { type: 'button', 'aria-label': 'About the focused-folder search (works with Folder Toolkit)' } });
+		setIcon(info, 'info');
+		setTooltip(info, 'About the focused-folder search (works with Folder Toolkit)');
+		info.addEventListener('mousedown', e => e.preventDefault());
+		info.addEventListener('click', () => new FolderToolkitInfoModal(this.app).open());
 
 		const modes = this.el.createDiv({ cls: 'bsearch-modes', attr: { role: 'tablist' } });
 		SEARCH_MODES.forEach((mode, i) => {
@@ -133,7 +146,11 @@ export class SearchController {
 			this.renderEmpty();
 			return;
 		}
-		const folder = this.state.currentFolder ? (this.app.workspace.getActiveFile()?.parent?.path ?? '') : '';
+		const focused = this.state.focusedFolder ? folderToolkitStatus(this.app).focused : null;
+		const folder = this.state.focusedFolder
+			? (focused ?? '')
+			: this.state.currentFolder ? (this.app.workspace.getActiveFile()?.parent?.path ?? '') : '';
+		this.refreshFocusedTooltip(focused);
 		const response = await this.plugin.client.search(query, {
 			mode: this.state.mode,
 			matchCase: this.state.matchCase,
@@ -152,6 +169,15 @@ export class SearchController {
 		this.renderResults(response, keepSelection);
 	}
 
+	/** The focused-folder toggle names the folder it searches, or says that none is focused. */
+	private refreshFocusedTooltip(focused: string | null): void {
+		const label = !this.state.focusedFolder ? FOCUSED_FOLDER_LABEL
+			: focused ? `${FOCUSED_FOLDER_LABEL}: ${focused}`
+			: `${FOCUSED_FOLDER_LABEL}: no folder is focused, so the whole vault is searched`;
+		this.toggles.focusedFolder.setAttr('aria-label', label);
+		setTooltip(this.toggles.focusedFolder, label);
+	}
+
 	// ── Rendering ───────────────────────────────────────────────────────────
 
 	private refreshChrome(): void {
@@ -159,14 +185,14 @@ export class SearchController {
 			chip.toggleClass('is-active', mode === this.state.mode);
 			chip.setAttr('aria-selected', String(mode === this.state.mode));
 		}
-		for (const key of ['matchCase', 'wholeWord', 'currentFolder'] as const) {
+		for (const key of ['matchCase', 'wholeWord', 'currentFolder', 'focusedFolder'] as const) {
 			this.toggles[key].toggleClass('is-active', this.state[key]);
 			this.toggles[key].setAttr('aria-pressed', String(this.state[key]));
 		}
 		this.inputEl.placeholder = this.state.mode === 'regex' ? 'Regular expression…' : `Search ${MODE_LABELS[this.state.mode].toLowerCase()}…`;
 	}
 
-	private toggle(parent: HTMLElement, icon: string, label: string, key: 'matchCase' | 'wholeWord' | 'currentFolder'): HTMLElement {
+	private toggle(parent: HTMLElement, icon: string, label: string, key: ToggleKey): HTMLElement {
 		const el = parent.createEl('button', { cls: 'bsearch-toggle clickable-icon', attr: { type: 'button', 'aria-label': label } });
 		setIcon(el, icon);
 		setTooltip(el, label);
@@ -174,8 +200,16 @@ export class SearchController {
 		return el;
 	}
 
-	private flip(key: 'matchCase' | 'wholeWord' | 'currentFolder'): void {
+	private flip(key: ToggleKey): void {
+		// Without a Folder Toolkit that shares its focus, the button explains what it needs instead of turning on.
+		if (key === 'focusedFolder' && !this.state.focusedFolder && folderToolkitStatus(this.app).state !== 'ready') {
+			new FolderToolkitInfoModal(this.app).open();
+			return;
+		}
 		this.state[key] = !this.state[key];
+		// The two folder scopes exclude each other.
+		if (key === 'focusedFolder' && this.state.focusedFolder) this.state.currentFolder = false;
+		if (key === 'currentFolder' && this.state.currentFolder) this.state.focusedFolder = false;
 		this.refreshChrome();
 		void this.run();
 		this.inputEl.focus();
@@ -224,7 +258,8 @@ export class SearchController {
 		this.items = [];
 		const status = this.status();
 		const count = response.total === 1 ? '1 note' : `${response.total} notes`;
-		this.statsEl.setText(status || `${count} · ${response.ms} ms`);
+		const scope = this.state.focusedFolder && !folderToolkitStatus(this.app).focused ? ' · no folder focused, whole vault' : '';
+		this.statsEl.setText(status || `${count} · ${response.ms} ms${scope}`);
 		if (response.error) {
 			this.listEl.createDiv({ cls: 'bsearch-empty bsearch-error', text: response.error });
 			this.preview?.clear();

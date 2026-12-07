@@ -49,7 +49,7 @@ Fast fuzzy search for Obsidian notes, file names and content, VS Code-style. Typ
 | **Word prefixes** | Each word you type starts a word in a title or line, in order. | `obs se al` |
 | **Regex** | A JavaScript regular expression, line by line. | `fly\w+ builds` |
 
-Match case, whole word and the current-folder scope are toggles in every mode. A query also understands `path:`, `tag:`, `-exclude`, `"exact phrase"`, `/regex/`, and the mode prefixes `s:` `e:` `f:` `c:` `w:` `r:`.
+Match case, whole word and the current-folder scope are toggles in every mode. A fourth toggle searches only the folder you focused with [Folder Toolkit](https://mindfulapps.xyz/folder-toolkit/?utm_source=obsidian_community&utm_medium=referral&utm_campaign=obsidian_assets&utm_content=better_search_readme_focus_toggle), a companion plugin; its ⓘ button explains it and offers to install Folder Toolkit when it is missing. A query also understands `path:`, `tag:`, `-exclude`, `"exact phrase"`, `/regex/`, and the mode prefixes `s:` `e:` `f:` `c:` `w:` `r:`.
 
 ## Usage
 
