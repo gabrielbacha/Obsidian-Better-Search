@@ -148,7 +148,7 @@ try {
 		}
 	}
 
-	// Ctrl/Cmd+click and middle-click open a result in a new tab.
+	// Ctrl/Cmd+click and middle-click open a result in a background tab and keep the search open.
 	for (const [how, click] of [
 		['Ctrl/Cmd+click', l => l.click({ modifiers: ['ControlOrMeta'] })],
 		['middle-click', l => l.click({ button: 'middle' })],
@@ -159,13 +159,19 @@ try {
 		await input.fill(first.query);
 		await page.waitForFunction(() => / ms$/u.test(document.querySelector('.bsearch-modal .bsearch-stats')?.textContent ?? ''));
 		await page.waitForTimeout(250);
-		const leavesBefore = await page.evaluate(() => app.workspace.getLeavesOfType('markdown').length);
+		const before = await page.evaluate(() => ({ leaves: app.workspace.getLeavesOfType('markdown').length, active: app.workspace.getMostRecentLeaf()?.id }));
 		await click(page.locator('.bsearch-modal .bsearch-line').first());
-		await page.locator('.modal.bsearch-modal').waitFor({ state: 'detached' });
-		await page.waitForTimeout(300);
-		const after = await page.evaluate(() => ({ leaves: app.workspace.getLeavesOfType('markdown').length, file: app.workspace.activeEditor?.file?.basename }));
-		check(after.leaves === leavesBefore + 1 && after.file === first.top, `${how} opened "${after.file}" in a new tab (${leavesBefore} → ${after.leaves} tabs)`);
-		await openModal();
+		await page.waitForTimeout(500);
+		const after = await page.evaluate(() => ({
+			open: Boolean(document.querySelector('.modal.bsearch-modal')),
+			focus: document.activeElement?.classList.contains('bsearch-input'),
+			leaves: app.workspace.getLeavesOfType('markdown').length,
+			active: app.workspace.getMostRecentLeaf()?.id,
+			newest: app.workspace.getLeavesOfType('markdown').at(-1)?.view?.file?.basename,
+		}));
+		check(after.open && after.focus, `${how} keeps the search open and focused (open ${after.open}, input focused ${after.focus})`);
+		check(after.leaves === before.leaves + 1 && after.newest === first.top, `${how} opened "${after.newest}" in a new tab (${before.leaves} → ${after.leaves} tabs)`);
+		check(after.active === before.active, `${how} leaves the current tab active`);
 	}
 
 	// Each mode chip shows its shortcut, and a full result list leaves the footer inside the frame.

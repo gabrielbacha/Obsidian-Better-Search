@@ -1,5 +1,5 @@
 // Open a result at its match, or insert a link to it.
-import { type App, MarkdownView, type PaneType, TFile } from 'obsidian';
+import { type App, MarkdownView, type PaneType, TFile, type WorkspaceLeaf } from 'obsidian';
 import { fold } from '../engine/text';
 import type { LineMatch } from '../engine/types';
 
@@ -9,17 +9,25 @@ export type OpenTarget = false | PaneType;
  * Open the note and select the match. Obsidian's own search opens results
  * with the `match` ephemeral state, which scrolls to and highlights a range.
  */
-export async function openResult(app: App, path: string, line: LineMatch | undefined, target: OpenTarget): Promise<void> {
+export async function openResult(app: App, path: string, line: LineMatch | undefined, target: OpenTarget, active = true): Promise<void> {
 	const file = app.vault.getAbstractFileByPath(path);
 	if (!(file instanceof TFile)) return;
+	const text = line ? await app.vault.cachedRead(file) : '';
+	const range = line ? rawRange(text, line) : undefined;
+	const eState = !line ? undefined : range ? { match: { content: text, matches: [range] } } : { line: line.line };
+	await openFileIn(app, file, target, active, eState);
+}
+
+/**
+ * Open a file in the target pane. With `active` false the note opens in the
+ * background, like a browser's Cmd/Ctrl+click: `getLeaf` makes the new tab
+ * active, so the tab that was active before is put back without taking focus.
+ */
+export async function openFileIn(app: App, file: TFile, target: OpenTarget, active = true, eState?: Record<string, unknown>): Promise<void> {
+	const previous: WorkspaceLeaf | null = active ? null : app.workspace.getMostRecentLeaf();
 	const leaf = app.workspace.getLeaf(target);
-	if (!line) {
-		await leaf.openFile(file, { active: true });
-		return;
-	}
-	const text = await app.vault.cachedRead(file);
-	const range = rawRange(text, line);
-	await leaf.openFile(file, { active: true, eState: range ? { match: { content: text, matches: [range] } } : { line: line.line } });
+	await leaf.openFile(file, { active, eState });
+	if (previous && previous !== leaf) app.workspace.setActiveLeaf(previous, { focus: false });
 }
 
 /** Character range in the raw file from the line's first to its last highlighted word. */

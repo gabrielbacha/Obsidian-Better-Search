@@ -6,7 +6,7 @@ import type BetterSearchPlugin from '../main';
 import { folderToolkitStatus } from '../folder-toolkit';
 import { MODE_HINTS, MODE_LABELS } from '../settings';
 import { FolderToolkitInfoModal } from './folder-toolkit-modal';
-import { insertLink, openResult, type OpenTarget } from './open';
+import { insertLink, openFileIn, openResult, type OpenTarget } from './open';
 import { Preview } from './preview';
 
 /** Lines fetched per note; the setting decides how many show before "more". */
@@ -327,28 +327,39 @@ export class SearchController {
 		this.items.push(item);
 		// Keep focus in the search box so the keyboard keeps working after a click.
 		item.el.addEventListener('mousedown', e => e.preventDefault());
-		// Middle-click opens in a new tab, like the file explorer and browsers.
+		// Middle-click and Cmd/Ctrl+click open a background tab, like a browser:
+		// the search stays open so several results can be opened in a row.
 		item.el.addEventListener('auxclick', e => {
 			if (e.button !== 1) return;
 			e.preventDefault();
-			void this.openItem(item, 'tab');
+			if ('result' in item) this.select(index, false);
+			void this.openItem(item, 'tab', true);
 		});
 		if (!('result' in item)) {
-			item.el.addEventListener('click', e => void this.openItem(item, targetFor(e)));
+			item.el.addEventListener('click', e => {
+				const target = targetFor(e);
+				void this.openItem(item, target, target === 'tab');
+			});
 			return;
 		}
 		const open = item.el.createEl('button', { cls: 'bsearch-open clickable-icon', attr: { type: 'button', 'aria-label': 'Open note' } });
 		setIcon(open, 'arrow-up-right');
 		open.addEventListener('click', e => {
 			e.stopPropagation();
-			void this.openItem(item, targetFor(e));
+			const target = targetFor(e);
+			void this.openItem(item, target, target === 'tab');
 		});
 		item.el.addEventListener('click', e => {
 			const target = targetFor(e);
-			if (target) void this.openItem(item, target);
+			if (target === 'tab') this.select(index, false);
+			if (target) void this.openItem(item, target, target === 'tab');
 			else this.select(index, false);
 		});
-		item.el.addEventListener('dblclick', e => void this.openItem(item, targetFor(e)));
+		item.el.addEventListener('dblclick', e => {
+			// Each click of a Cmd/Ctrl double-click already opened a background tab.
+			const target = targetFor(e);
+			if (target !== 'tab') void this.openItem(item, target);
+		});
 	}
 
 	private select(index: number, scroll = true): void {
@@ -373,7 +384,8 @@ export class SearchController {
 		hint('↵', 'open');
 		hint('Click', 'preview');
 		hint('Double-click', 'open');
-		hint(`${MOD}↵ or ${MOD}Click`, 'new tab');
+		hint(`${MOD}↵`, 'new tab');
+		hint(`${MOD}Click`, 'background tab');
 		hint('⇧↵', 'split');
 		hint(Platform.isMacOS ? '⌥↵' : 'Alt+↵', 'insert link');
 		hint('Tab', 'mode');
@@ -416,20 +428,23 @@ export class SearchController {
 		}
 	}
 
-	private async openItem(item: Item, target: OpenTarget): Promise<void> {
+	/** `background` opens without focusing the note and keeps the search open. */
+	private async openItem(item: Item, target: OpenTarget, background = false): Promise<void> {
 		if (item.kind === 'recent-query') {
 			this.setQuery(item.query);
 			return;
 		}
 		if (item.kind === 'recent-file') {
 			const file = this.app.vault.getAbstractFileByPath(item.path);
-			if (file instanceof TFile) await this.app.workspace.getLeaf(target).openFile(file, { active: true });
-			this.done();
+			if (file instanceof TFile) await openFileIn(this.app, file, target, !background);
+			if (background) this.inputEl.focus();
+			else this.done();
 			return;
 		}
 		this.remember();
-		await openResult(this.app, item.result.path, item.kind === 'line' ? item.line : item.result.lines[0], target);
-		this.done();
+		await openResult(this.app, item.result.path, item.kind === 'line' ? item.line : item.result.lines[0], target, !background);
+		if (background) this.inputEl.focus();
+		else this.done();
 	}
 
 	private remember(): void {
