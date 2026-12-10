@@ -65,7 +65,8 @@ export async function launchObsidian({ files, app = {}, extraPlugins = [], copyF
 		await writeFile(path.join(vault, name), content);
 	}
 	console.log('Disposable test vault:', vault);
-	const childEnv = Object.fromEntries(['PATH','HOME','TMPDIR','LANG','LC_ALL','TZ'].filter(key => process.env[key] !== undefined).map(key => [key, process.env[key]]));
+	// Linux needs the display variables, or Electron never opens a window.
+	const childEnv = Object.fromEntries(['PATH','HOME','TMPDIR','LANG','LC_ALL','TZ','DISPLAY','WAYLAND_DISPLAY','XAUTHORITY','XDG_RUNTIME_DIR'].filter(key => process.env[key] !== undefined).map(key => [key, process.env[key]]));
 	const args = [
 		`--user-data-dir=${profile}`,
 		'--remote-debugging-port=0',
