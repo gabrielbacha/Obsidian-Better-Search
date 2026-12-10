@@ -152,6 +152,7 @@ try {
 	for (const [how, click] of [
 		['Ctrl/Cmd+click', l => l.click({ modifiers: ['ControlOrMeta'] })],
 		['middle-click', l => l.click({ button: 'middle' })],
+		['Ctrl/Cmd+Enter', async l => { await l.click(); await page.keyboard.press('ControlOrMeta+Enter'); }],
 	]) {
 		const input = page.locator('.bsearch-modal .bsearch-input');
 		const first = scenarios[0];
@@ -172,6 +173,44 @@ try {
 		check(after.open && after.focus, `${how} keeps the search open and focused (open ${after.open}, input focused ${after.focus})`);
 		check(after.leaves === before.leaves + 1 && after.newest === first.top, `${how} opened "${after.newest}" in a new tab (${before.leaves} → ${after.leaves} tabs)`);
 		check(after.active === before.active, `${how} leaves the current tab active`);
+	}
+
+	// Within a minute of closing, the pop-up comes back to the same search;
+	// after a minute, or once the box was cleared, it starts empty.
+	{
+		const input = page.locator('.bsearch-modal .bsearch-input');
+		const first = scenarios[0];
+		await page.locator('.bsearch-modal .bsearch-chip:nth-child(2)').click();
+		await input.fill(first.query);
+		await page.waitForFunction(() => / ms$/u.test(document.querySelector('.bsearch-modal .bsearch-stats')?.textContent ?? ''));
+		await page.waitForTimeout(250);
+		await input.press('ArrowDown');
+		const read = () => page.evaluate(() => ({
+			query: document.querySelector('.bsearch-modal .bsearch-input')?.value,
+			mode: document.querySelector('.bsearch-modal .bsearch-chip.is-active .bsearch-chip-label')?.textContent,
+			selected: [...document.querySelectorAll('.bsearch-modal .bsearch-item')].findIndex(e => e.classList.contains('is-selected')),
+		}));
+		const before = await read();
+		await page.keyboard.press('Escape');
+		await page.locator('.modal.bsearch-modal').waitFor({ state: 'detached' });
+		await openModal();
+		await page.waitForTimeout(400);
+		const after = await read();
+		check(after.query === before.query && after.mode === before.mode && after.selected === before.selected, `reopening within a minute restores "${after.query}" in ${after.mode} mode, row ${after.selected} (was "${before.query}", ${before.mode}, row ${before.selected})`);
+		await page.keyboard.press('Escape');
+		await page.locator('.modal.bsearch-modal').waitFor({ state: 'detached' });
+		await page.evaluate(() => { app.plugins.getPlugin('better-search').lastSearch.closedAt -= 61000; });
+		await openModal();
+		const expired = await read();
+		check(expired.query === '', `after a minute the pop-up opens empty ("${expired.query}")`);
+		await input.fill(first.query);
+		await input.fill('');
+		await page.keyboard.press('Escape');
+		await page.locator('.modal.bsearch-modal').waitFor({ state: 'detached' });
+		await openModal();
+		const cleared = await read();
+		check(cleared.query === '', `a cleared search is not restored ("${cleared.query}")`);
+		await page.locator('.bsearch-modal .bsearch-chip:nth-child(1)').click();
 	}
 
 	// Each mode chip shows its shortcut, and a full result list leaves the footer inside the frame.

@@ -23,6 +23,15 @@ export interface SearchState {
 	focusedFolder: boolean;
 }
 
+/** What the pop-up remembers when it closes, to come back to the same search. */
+export interface SearchSnapshot {
+	state: SearchState;
+	/** `path#line` of the selected result; line -1 is the note itself. */
+	selectedKey: string;
+	expanded: string[];
+	scrollTop: number;
+}
+
 export interface ControllerHost {
 	layout: 'modal' | 'panel';
 	preview: boolean;
@@ -56,9 +65,15 @@ export class SearchController {
 	private last: SearchResponse | null = null;
 	private lastSearchKey = '';
 	private timer = 0;
+	/** Selection and scroll to put back once the restored search has results. */
+	private pendingRestore: { selectedKey: string; scrollTop: number } | null = null;
 
-	constructor(private app: App, private plugin: BetterSearchPlugin, parent: HTMLElement, private owner: Component, private host: ControllerHost, initial?: Partial<SearchState>) {
-		this.state = { query: '', mode: plugin.settings.defaultMode, matchCase: false, wholeWord: false, currentFolder: false, focusedFolder: false, ...initial };
+	constructor(private app: App, private plugin: BetterSearchPlugin, parent: HTMLElement, private owner: Component, private host: ControllerHost, initial?: Partial<SearchState>, restore?: SearchSnapshot) {
+		this.state = { query: '', mode: plugin.settings.defaultMode, matchCase: false, wholeWord: false, currentFolder: false, focusedFolder: false, ...(restore?.state ?? initial) };
+		if (restore) {
+			this.expanded = new Set(restore.expanded);
+			this.pendingRestore = { selectedKey: restore.selectedKey, scrollTop: restore.scrollTop };
+		}
 		this.el = parent.createDiv({ cls: `bsearch bsearch-${host.layout}` });
 
 		const bar = this.el.createDiv({ cls: 'bsearch-bar' });
@@ -127,6 +142,12 @@ export class SearchController {
 	/** Re-run the current query, for example after indexing progressed. */
 	refresh(): void {
 		void this.run();
+	}
+
+	/** The current search, selection and scroll position. */
+	snapshot(): SearchSnapshot {
+		const item = this.items[this.selected];
+		return { state: { ...this.state }, selectedKey: item ? itemKey(item) : '', expanded: [...this.expanded], scrollTop: this.listEl.scrollTop };
 	}
 
 	destroy(): void {
@@ -262,7 +283,9 @@ export class SearchController {
 
 	private renderResults(response: SearchResponse, keepSelection = true): void {
 		const keep = keepSelection ? this.items[this.selected] : undefined;
-		const keepKey = keep && 'result' in keep ? `${keep.result.path}#${keep.kind === 'line' ? keep.line.line : -1}` : '';
+		const restore = this.pendingRestore;
+		this.pendingRestore = null;
+		const keepKey = restore ? restore.selectedKey : keep ? itemKey(keep) : '';
 		this.listEl.empty();
 		this.items = [];
 		const status = this.status();
@@ -313,8 +336,11 @@ export class SearchController {
 				});
 			}
 		}
-		const again = this.items.findIndex(i => 'result' in i && `${i.result.path}#${i.kind === 'line' ? i.line.line : -1}` === keepKey);
-		this.select(again >= 0 ? again : 0);
+		const again = keepKey ? this.items.findIndex(i => itemKey(i) === keepKey) : -1;
+		if (restore) {
+			this.listEl.scrollTop = restore.scrollTop;
+			this.select(again >= 0 ? again : 0, again < 0);
+		} else this.select(again >= 0 ? again : 0);
 	}
 
 	/**
@@ -384,8 +410,7 @@ export class SearchController {
 		hint('↵', 'open');
 		hint('Click', 'preview');
 		hint('Double-click', 'open');
-		hint(`${MOD}↵`, 'new tab');
-		hint(`${MOD}Click`, 'background tab');
+		hint(`${MOD}↵ ${MOD}Click`, 'background tab');
 		hint('⇧↵', 'split');
 		hint(Platform.isMacOS ? '⌥↵' : 'Alt+↵', 'insert link');
 		hint('Tab', 'mode');
@@ -408,7 +433,8 @@ export class SearchController {
 				if (insertLink(this.app, item.result.path)) this.done();
 				return;
 			}
-			void this.openItem(item, mod ? 'tab' : e.shiftKey ? 'split' : false);
+			// Cmd/Ctrl+Enter opens a background tab and keeps the search open, like Cmd/Ctrl+click.
+			void this.openItem(item, mod ? 'tab' : e.shiftKey ? 'split' : false, mod);
 		} else if (e.key === 'Tab') {
 			e.preventDefault();
 			const i = SEARCH_MODES.indexOf(this.state.mode);
@@ -477,6 +503,11 @@ function previewWords(result: NoteResult): string[] {
 	const out: string[] = [];
 	for (const line of result.lines) for (const [s, e] of line.ranges) out.push(line.text.slice(s, e));
 	return out;
+}
+
+/** `path#line` of a result row, line -1 for the note itself; empty for recent items. */
+function itemKey(item: Item): string {
+	return 'result' in item ? `${item.result.path}#${item.kind === 'line' ? item.line.line : -1}` : '';
 }
 
 function targetFor(e: MouseEvent): OpenTarget {

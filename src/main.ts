@@ -3,11 +3,14 @@ import { type EventRef, MarkdownView, Platform, Plugin } from 'obsidian';
 import { FOCUS_CHANGE_EVENT } from './folder-toolkit';
 import { VaultIndexer } from './index/vault-indexer';
 import { BetterSearchSettingTab, type BetterSearchSettings, DEFAULT_SETTINGS } from './settings';
-import type { SearchController } from './ui/controller';
+import type { SearchController, SearchSnapshot } from './ui/controller';
 import { CompareModal, omnisearchApi } from './ui/compare';
 import { SearchModal } from './ui/modal';
 import { SearchView, VIEW_TYPE } from './ui/view';
 import { SearchClient } from './worker/client';
+
+/** How long the pop-up keeps its last search after closing. */
+const LAST_SEARCH_MS = 60_000;
 
 export default class BetterSearchPlugin extends Plugin {
 	settings: BetterSearchSettings = DEFAULT_SETTINGS;
@@ -15,6 +18,8 @@ export default class BetterSearchPlugin extends Plugin {
 	indexer!: VaultIndexer;
 	/** Open search UIs, refreshed while indexing progresses. */
 	controllers = new Set<SearchController>();
+	/** The pop-up's last search, in memory only. */
+	private lastSearch: { snapshot: SearchSnapshot; closedAt: number } | null = null;
 
 	async onload(): Promise<void> {
 		await this.loadSettings();
@@ -82,7 +87,14 @@ export default class BetterSearchPlugin extends Plugin {
 	}
 
 	openModal(query?: string, mode?: BetterSearchSettings['defaultMode']): void {
-		new SearchModal(this.app, this, { ...(query ? { query } : {}), ...(mode ? { mode } : {}) }).open();
+		// A plain open within a minute of closing comes back to the same search.
+		const restore = !query && !mode && this.lastSearch && Date.now() - this.lastSearch.closedAt < LAST_SEARCH_MS ? this.lastSearch.snapshot : undefined;
+		new SearchModal(this.app, this, { ...(query ? { query } : {}), ...(mode ? { mode } : {}) }, restore).open();
+	}
+
+	/** Keep the pop-up's search for a minute after it closes. A cleared search box is not kept. */
+	rememberSearch(snapshot: SearchSnapshot): void {
+		this.lastSearch = snapshot.state.query.trim() ? { snapshot, closedAt: Date.now() } : null;
 	}
 
 	/** Put a tab next to Files, Search and Bookmarks once, without switching to it. */

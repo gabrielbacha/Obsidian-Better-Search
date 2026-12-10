@@ -55,14 +55,16 @@ Match case, whole word and the current-folder scope are toggles in every mode. A
 
 Open the pop-up from the ribbon icon or **Better Search: Open search**. Open the side panel from its tab in the left sidebar or **Better Search: Open search in the side panel**.
 
-A click on a result selects it and shows it in the preview. A double-click, the ↗ button at the end of the row, or Enter opens the note at that line with the match highlighted. Cmd/Ctrl+click or a middle-click opens it in a background tab and keeps the search open, so you can open several results in a row, as in a browser. Shift+click opens it in a split.
+A click on a result selects it and shows it in the preview. A double-click, the ↗ button at the end of the row, or Enter opens the note at that line with the match highlighted. Cmd/Ctrl+click, a middle-click or Cmd/Ctrl+Enter opens it in a background tab and keeps the search open, so you can open several results in a row, as in a browser. Shift+click opens it in a split.
+
+When the pop-up closes, it keeps your search for a minute: opening it again within that minute brings back the same query, mode, options and selected result. After a minute, or if you cleared the search box before closing, it opens empty.
 
 | Key | Action |
 | --- | --- |
 | ↑ ↓ | Move by result line |
 | Cmd/Ctrl + ↑ ↓ | Jump by note |
 | Enter | Open the note at the line |
-| Cmd/Ctrl + Enter | Open in a new tab |
+| Cmd/Ctrl + Enter | Open in a background tab and keep the search open |
 | Shift + Enter | Open in a split |
 | Alt + Enter | Insert a link to the note |
 | Tab, Shift + Tab | Next or previous mode |
@@ -129,7 +131,7 @@ npm run check
 
 `npm run check` runs the unit tests, build, lint and release validation. The production release consists of `main.js`, `manifest.json`, and `styles.css`.
 
-`npm run test:obsidian` tests the installed desktop app in an isolated temporary vault. Set `OBSIDIAN_EXECUTABLE` to its executable (on Linux the binary itself, such as `/opt/Obsidian/obsidian`, not a launcher script). It types queries in every mode, checks ranking, highlights, the preview, opening at a line, mouse selection, Cmd/Ctrl+click and middle-click into a background tab with the search kept open, the footer staying inside the pop-up with a full result list, Cmd/Ctrl+Shift+F and the side panel, and measures the time per keystroke. `BS_FIXTURE_VAULT` copies the notes of a real vault, read only, into the test vault, with `BS_SCENARIOS` naming matching scenarios. On macOS the app starts hidden; set `BETTER_SEARCH_TEST_VISIBLE=1` to show it.
+`npm run test:obsidian` tests the installed desktop app in an isolated temporary vault. Set `OBSIDIAN_EXECUTABLE` to its executable (on Linux the binary itself, such as `/opt/Obsidian/obsidian`, not a launcher script). It types queries in every mode, checks ranking, highlights, the preview, opening at a line, mouse selection, Cmd/Ctrl+click, middle-click and Cmd/Ctrl+Enter into a background tab with the search kept open, the search coming back within a minute of closing, the footer staying inside the pop-up with a full result list, Cmd/Ctrl+Shift+F and the side panel, and measures the time per keystroke. `BS_FIXTURE_VAULT` copies the notes of a real vault, read only, into the test vault, with `BS_SCENARIOS` naming matching scenarios. On macOS the app starts hidden; set `BETTER_SEARCH_TEST_VISIBLE=1` to show it.
 
 `node tests/compare-omnisearch.mjs` runs a query file against Better Search and the installed Omnisearch plugin in the same isolated setup. `bench/README.md` explains the ranking benchmark.
 
