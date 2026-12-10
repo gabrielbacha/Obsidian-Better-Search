@@ -8,9 +8,20 @@
 	padding: 0;
 	overflow: hidden;
 }
+/* Obsidian's .modal is a flex column, so its content is a flex item: with
+   height: 100% and the default min-height: auto it grows to fit a long result
+   list and pushes the footer below the frame's clipped edge. Let it fill the
+   frame and shrink, so only the result list and preview scroll. */
 .bsearch-modal .modal-content {
-	height: 100%;
+	display: flex;
+	flex-direction: column;
+	flex: 1 1 auto;
+	min-height: 0;
 	padding: 0;
+}
+.bsearch-modal .modal-content > .bsearch {
+	flex: 1 1 auto;
+	height: auto;
 }
 .bsearch-modal .modal-close-button {
 	display: none;
@@ -139,6 +150,24 @@
 	color: var(--text-on-accent);
 	background: var(--interactive-accent);
 	border-color: var(--interactive-accent);
+}
+/* The mode's shortcut, after its name: ⌘2 on macOS, Ctrl+2 elsewhere. */
+.bsearch-chip-key {
+	margin-left: var(--size-4-1);
+	font-family: var(--font-interface);
+	font-size: inherit;
+	font-weight: var(--font-normal);
+	color: var(--text-faint);
+	background: none;
+	border: none;
+	padding: 0;
+}
+.bsearch-chip.bsearch-chip.is-active .bsearch-chip-key {
+	color: var(--text-on-accent);
+	opacity: 0.75;
+}
+.is-phone .bsearch-chip-key {
+	display: none;
 }
 .bsearch-stats {
 	margin-left: auto;
@@ -418,6 +447,7 @@
 
 /* ── Footer ───────────────────────────────────────────────────────────── */
 .bsearch-footer {
+	flex-shrink: 0;
 	display: flex;
 	flex-wrap: wrap;
 	gap: var(--size-4-4);

@@ -81,7 +81,10 @@ export class SearchController {
 
 		const modes = this.el.createDiv({ cls: 'bsearch-modes', attr: { role: 'tablist' } });
 		SEARCH_MODES.forEach((mode, i) => {
-			const chip = modes.createEl('button', { cls: 'bsearch-chip', text: MODE_LABELS[mode], attr: { role: 'tab', type: 'button' } });
+			const chip = modes.createEl('button', { cls: 'bsearch-chip', attr: { role: 'tab', type: 'button' } });
+			chip.createSpan({ cls: 'bsearch-chip-label', text: MODE_LABELS[mode] });
+			// The pop-up shows each mode's shortcut; the narrow side panel keeps it in the tooltip.
+			if (host.layout === 'modal') chip.createEl('kbd', { cls: 'bsearch-chip-key', text: `${MOD}${i + 1}`, attr: { 'aria-hidden': 'true' } });
 			setTooltip(chip, `${MODE_HINTS[mode]} (${MOD}${i + 1})`);
 			chip.addEventListener('click', () => this.setMode(mode));
 			this.chips.set(mode, chip);
@@ -316,13 +319,20 @@ export class SearchController {
 
 	/**
 	 * Recent searches and notes act on click. A result is only selected and
-	 * previewed on click; it opens on double-click, its open button or Enter.
+	 * previewed on a plain click; it opens on double-click, its open button,
+	 * Enter, Ctrl/Cmd+click or middle-click (new tab), or Shift+click (split).
 	 */
 	private addItem(item: Item): void {
 		const index = this.items.length;
 		this.items.push(item);
 		// Keep focus in the search box so the keyboard keeps working after a click.
 		item.el.addEventListener('mousedown', e => e.preventDefault());
+		// Middle-click opens in a new tab, like the file explorer and browsers.
+		item.el.addEventListener('auxclick', e => {
+			if (e.button !== 1) return;
+			e.preventDefault();
+			void this.openItem(item, 'tab');
+		});
 		if (!('result' in item)) {
 			item.el.addEventListener('click', e => void this.openItem(item, targetFor(e)));
 			return;
@@ -333,7 +343,11 @@ export class SearchController {
 			e.stopPropagation();
 			void this.openItem(item, targetFor(e));
 		});
-		item.el.addEventListener('click', () => this.select(index, false));
+		item.el.addEventListener('click', e => {
+			const target = targetFor(e);
+			if (target) void this.openItem(item, target);
+			else this.select(index, false);
+		});
 		item.el.addEventListener('dblclick', e => void this.openItem(item, targetFor(e)));
 	}
 
@@ -359,7 +373,7 @@ export class SearchController {
 		hint('↵', 'open');
 		hint('Click', 'preview');
 		hint('Double-click', 'open');
-		hint(`${MOD}↵`, 'new tab');
+		hint(`${MOD}↵ or ${MOD}Click`, 'new tab');
 		hint('⇧↵', 'split');
 		hint(Platform.isMacOS ? '⌥↵' : 'Alt+↵', 'insert link');
 		hint('Tab', 'mode');

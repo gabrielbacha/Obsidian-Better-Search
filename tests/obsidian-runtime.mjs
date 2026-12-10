@@ -14,6 +14,8 @@ const FILES = {
 	'Books/Sapiens.md': 'The cognitive revolution started 70,000 years ago.\n\nSee [[Good to Great]].\n',
 	'Daily/2026-11-30.md': '- Read about empathy\n- Café meeting with Zoë\n',
 };
+// Enough matching notes to overfill the result list, for the footer check.
+for (let i = 1; i <= 40; i++) FILES[`Zebras/Zebra ${i}.md`] = `# Zebra ${i}\n\nzebra stripes one\n\nzebra stripes two\n\nzebra stripes three\n`;
 
 // Each scenario: query typed in a mode, the note expected first, and for
 // `open` the note and line expected after Enter on the first result line.
@@ -144,6 +146,44 @@ try {
 			check(opened === first.top, `double-click opened "${opened}"`);
 			await openModal();
 		}
+	}
+
+	// Ctrl/Cmd+click and middle-click open a result in a new tab.
+	for (const [how, click] of [
+		['Ctrl/Cmd+click', l => l.click({ modifiers: ['ControlOrMeta'] })],
+		['middle-click', l => l.click({ button: 'middle' })],
+	]) {
+		const input = page.locator('.bsearch-modal .bsearch-input');
+		const first = scenarios[0];
+		await page.locator('.bsearch-modal .bsearch-chip:nth-child(1)').click();
+		await input.fill(first.query);
+		await page.waitForFunction(() => / ms$/u.test(document.querySelector('.bsearch-modal .bsearch-stats')?.textContent ?? ''));
+		await page.waitForTimeout(250);
+		const leavesBefore = await page.evaluate(() => app.workspace.getLeavesOfType('markdown').length);
+		await click(page.locator('.bsearch-modal .bsearch-line').first());
+		await page.locator('.modal.bsearch-modal').waitFor({ state: 'detached' });
+		await page.waitForTimeout(300);
+		const after = await page.evaluate(() => ({ leaves: app.workspace.getLeavesOfType('markdown').length, file: app.workspace.activeEditor?.file?.basename }));
+		check(after.leaves === leavesBefore + 1 && after.file === first.top, `${how} opened "${after.file}" in a new tab (${leavesBefore} → ${after.leaves} tabs)`);
+		await openModal();
+	}
+
+	// Each mode chip shows its shortcut, and a full result list leaves the footer inside the frame.
+	{
+		const keys = await page.locator('.modal.bsearch-modal .bsearch-chip-key').allTextContents();
+		check(keys.length === 6 && keys.every((k, i) => k.endsWith(String(i + 1))), `mode chips show their shortcuts: ${keys.join(', ')}`);
+		const input = page.locator('.bsearch-modal .bsearch-input');
+		await input.fill(real ? scenarios[0].query : 'zebra stripes');
+		await page.waitForFunction(() => / ms$/u.test(document.querySelector('.bsearch-modal .bsearch-stats')?.textContent ?? ''));
+		await page.waitForTimeout(300);
+		const fit = await page.evaluate(() => {
+			const frame = document.querySelector('.modal.bsearch-modal').getBoundingClientRect();
+			const footer = document.querySelector('.bsearch-footer').getBoundingClientRect();
+			const list = document.querySelector('.bsearch-modal .bsearch-results');
+			return { overflow: Math.round(footer.bottom - frame.bottom), full: list.scrollHeight > list.clientHeight };
+		});
+		check(fit.overflow <= 0 && (real || fit.full), `footer stays inside the pop-up with a full result list (${fit.overflow}px past the frame, list overflows: ${fit.full})`);
+		await shot('19-full-list');
 	}
 
 	// Keystroke timings inside Obsidian, Smart mode, read from the stats line.
