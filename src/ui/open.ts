@@ -12,6 +12,8 @@ export type OpenTarget = false | PaneType;
 export async function openResult(app: App, path: string, line: LineMatch | undefined, target: OpenTarget, active = true): Promise<void> {
 	const file = app.vault.getAbstractFileByPath(path);
 	if (!(file instanceof TFile)) return;
+	// Canvases, bases and attachments open in their own views, which take no line position.
+	if (file.extension !== 'md') line = undefined;
 	const text = line ? await app.vault.cachedRead(file) : '';
 	const range = line ? rawRange(text, line) : undefined;
 	const eState = !line ? undefined : range ? { match: { content: text, matches: [range] } } : { line: line.line };

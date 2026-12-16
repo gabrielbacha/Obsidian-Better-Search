@@ -41,6 +41,8 @@ export interface BetterSearchSettings {
 	searchKey: 'off' | 'modal' | 'panel';
 	/** The left sidebar tab is added once; after that the user's layout decides. */
 	sidebarTabAdded: boolean;
+	/** Show PDFs, images and other attachments in every search, not only with `ext:`. */
+	attachmentsInAllSearches: boolean;
 }
 
 export const DEFAULT_SETTINGS: BetterSearchSettings = {
@@ -52,6 +54,7 @@ export const DEFAULT_SETTINGS: BetterSearchSettings = {
 	recentQueries: [],
 	searchKey: 'off',
 	sidebarTabAdded: false,
+	attachmentsInAllSearches: false,
 };
 
 export class BetterSearchSettingTab extends PluginSettingTab {
@@ -122,6 +125,13 @@ export class BetterSearchSettingTab extends PluginSettingTab {
 				s.recentQueries = [];
 				save();
 				this.display();
+			}));
+		new Setting(containerEl)
+			.setName('Attachments in every search')
+			.setDesc('Notes, canvases and bases are always searched. PDFs, images and other files are found by name, and by default only when the search names their type, for example ext:pdf or ext:png,jpg.')
+			.addToggle(t => t.setValue(s.attachmentsInAllSearches).onChange(v => {
+				s.attachmentsInAllSearches = v;
+				save();
 			}));
 		new Setting(containerEl).setName('Excluded files').setDesc('Better Search leaves out the files in Settings › Files and links › Excluded files.');
 

@@ -5,6 +5,8 @@ import { type App, Component, MarkdownRenderer, TFile } from 'obsidian';
 import { fold } from '../engine/text';
 import type { LineMatch, NoteResult } from '../engine/types';
 
+/** Types Obsidian can draw in an embed. */
+const EMBEDDABLE = new Set(['canvas', 'base', 'pdf', 'png', 'jpg', 'jpeg', 'gif', 'webp', 'svg', 'bmp', 'avif', 'mp3', 'wav', 'm4a', 'ogg', 'flac', 'mp4', 'webm', 'mov', 'ogv']);
 const BEFORE = 30;
 const AFTER = 90;
 const LINE_PREFIX = /^\s*(?:>\s*)*(?:#{1,6}\s+|[-*+]\s+(?:\[.\]\s+)?|\d+[.)]\s+)?/u;
@@ -43,9 +45,37 @@ export class Preview {
 		this.child = null;
 	}
 
+	/**
+	 * Canvases, bases, PDFs and images: Obsidian's own embed draws them, the
+	 * way `![[file]]` does in a note. Other types get a card with name and size.
+	 */
+	private async renderEmbed(token: number, result: NoteResult, file: TFile): Promise<void> {
+		const body = createDiv();
+		const header = body.createDiv({ cls: 'bsearch-preview-header' });
+		header.createDiv({ cls: 'bsearch-preview-label', text: 'Preview' });
+		header.createDiv({ cls: 'bsearch-preview-title', text: result.title });
+		header.createDiv({ cls: 'bsearch-preview-path', text: [result.folder, `${file.extension.toUpperCase()} · ${size(file.stat.size)}`].filter(Boolean).join(' · ') });
+		const content = body.createDiv({ cls: 'bsearch-preview-content bsearch-preview-embed' });
+		const child = new Component();
+		this.owner.addChild(child);
+		const embeddable = EMBEDDABLE.has(file.extension.toLowerCase());
+		if (embeddable) await MarkdownRenderer.render(this.app, `![[${file.path}]]`, content, '', child);
+		if (token !== this.token) {
+			this.owner.removeChild(child);
+			return;
+		}
+		if (!embeddable) content.createDiv({ cls: 'bsearch-preview-empty', text: 'No preview for this file type. Press enter to open it.' });
+		this.unloadChild();
+		this.child = child;
+		this.el.empty();
+		this.el.appendChild(body);
+		this.el.scrollTop = 0;
+	}
+
 	private async render(token: number, result: NoteResult, line: LineMatch | undefined, words: string[]): Promise<void> {
 		const file = this.app.vault.getAbstractFileByPath(result.path);
 		if (!(file instanceof TFile)) return this.clear('This note no longer exists.');
+		if (file.extension !== 'md') return this.renderEmbed(token, result, file);
 		const lines = (await this.app.vault.cachedRead(file)).split('\n');
 		if (token !== this.token) return;
 
@@ -88,6 +118,13 @@ export class Preview {
 		(block ?? marker)?.scrollIntoView({ block: 'center' });
 		if (!line) this.el.scrollTop = 0;
 	}
+}
+
+/** Bytes as "820 KB" or "3.4 MB". */
+function size(bytes: number): string {
+	if (bytes < 1024) return `${bytes} B`;
+	if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
+	return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 }
 
 /** Start at the heading above the line when it is close, else a fixed margin above. */

@@ -3,7 +3,7 @@
 // Updates are incremental: a changed note's old blocks are marked dead and
 // the postings are compacted once enough of them are dead.
 import { fold, tokens } from './text';
-import type { NoteInput } from './types';
+import { DOCUMENT_EXTENSIONS, extensionOf, type NoteInput } from './types';
 
 export interface IndexedNote {
 	id: number;
@@ -11,6 +11,10 @@ export interface IndexedNote {
 	title: string;
 	titleFold: string;
 	folder: string;
+	/** Lower-case file extension. */
+	ext: string;
+	/** Not a note, canvas or base: found by its name only, and by default only with `ext:`. */
+	attachment: boolean;
 	aliases: string[];
 	tags: string[];
 	mtime: number;
@@ -74,12 +78,15 @@ export class SearchIndex {
 		const slash = input.path.lastIndexOf('/');
 		const folder = slash >= 0 ? input.path.slice(0, slash) : '';
 		const aliases = input.aliases ?? [];
+		const ext = extensionOf(input.path);
 		const note: IndexedNote = {
 			id,
 			path: input.path,
 			title: input.title,
 			titleFold: fold(input.title),
 			folder,
+			ext,
+			attachment: !DOCUMENT_EXTENSIONS.includes(ext),
 			aliases,
 			tags: (input.tags ?? []).map(t => t.replace(/^#/u, '').toLowerCase()),
 			mtime: input.mtime,

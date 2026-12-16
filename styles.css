@@ -435,6 +435,15 @@
 	font-family: var(--font-interface);
 	font-size: var(--font-ui-small);
 }
+/* Canvas, base, PDF and image embeds take the preview's full width. */
+.bsearch-preview-embed .internal-embed {
+	display: block;
+	width: 100%;
+}
+.bsearch-preview-embed img {
+	max-width: 100%;
+	height: auto;
+}
 .bsearch-preview-hl {
 	background: var(--text-highlight-bg);
 	border-radius: 2px;

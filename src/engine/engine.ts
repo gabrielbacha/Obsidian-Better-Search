@@ -32,8 +32,12 @@ export class SearchEngine {
 		const options = { ...DEFAULT_OPTIONS, ...partial };
 		const parsed = parseQuery(raw);
 		const mode = parsed.mode ?? options.mode;
-		if (!parsed.text) return { results: [], total: 0, ms: 0 };
-		const accept = makeAccept(this.index, parsed, options.folder);
+		const accept = makeAccept(this.index, parsed, options);
+		if (!parsed.text) {
+			// Filters alone ("ext:pdf", "path:books") list every file they let through, newest first.
+			if (!parsed.exts.length && !parsed.paths.length && !parsed.tags.length) return { results: [], total: 0, ms: 0 };
+			return this.shape(this.listAll(accept), options, started);
+		}
 
 		let hits: Hit[];
 		try {
@@ -64,6 +68,18 @@ export class SearchEngine {
 			return { results: [], total: 0, ms: elapsed(started), error: e instanceof Error ? e.message : String(e) };
 		}
 
+		return this.shape(hits, options, started);
+	}
+
+	private listAll(accept: Accept): Hit[] {
+		const hits: Hit[] = [];
+		for (const note of this.index.notes) {
+			if (note && accept(note)) hits.push({ note, score: 0, titleRanges: [], lineCount: 0, lines: () => ({ lines: [], count: 0 }) });
+		}
+		return hits.sort((a, b) => b.note.mtime - a.note.mtime || a.note.path.localeCompare(b.note.path));
+	}
+
+	private shape(hits: Hit[], options: SearchOptions, started: number): SearchResponse {
 		const results: NoteResult[] = hits.slice(0, options.limit).map(h => {
 			const { lines, count } = h.lines(options.linesPerNote);
 			return {
@@ -144,10 +160,11 @@ function ranges(text: string, pattern: RegExp): Range[] {
 	return [...text.matchAll(global)].filter(m => m[0]).map(m => [m.index, m.index + m[0].length] as Range);
 }
 
-function makeAccept(index: SearchIndex, q: ParsedQuery, folder: string): Accept {
-	const folderPrefix = folder ? `${folder.replace(/\/$/u, '')}/` : '';
+function makeAccept(index: SearchIndex, q: ParsedQuery, options: SearchOptions): Accept {
+	const folderPrefix = options.folder ? `${options.folder.replace(/\/$/u, '')}/` : '';
 	const excludes = q.excludes.map(e => fold(e));
 	return note => {
+		if (q.exts.length ? !q.exts.includes(note.ext) : note.attachment && !options.attachments) return false;
 		if (folderPrefix && !note.path.startsWith(folderPrefix)) return false;
 		if (q.paths.length && !q.paths.every(p => note.path.toLowerCase().includes(p))) return false;
 		if (q.tags.length && !q.tags.every(t => note.tags.some(nt => nt === t || nt.startsWith(`${t}/`)))) return false;

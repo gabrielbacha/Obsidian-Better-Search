@@ -1,7 +1,7 @@
 // The search UI shared by the pop-up and the side panel: search box with
 // toggles, mode chips, grouped results, preview and keyboard handling.
 import { type App, type Component, Platform, setIcon, setTooltip, TFile } from 'obsidian';
-import { SEARCH_MODES, type LineMatch, type NoteResult, type Range, type SearchMode, type SearchResponse } from '../engine/types';
+import { extensionOf, SEARCH_MODES, type LineMatch, type NoteResult, type Range, type SearchMode, type SearchResponse } from '../engine/types';
 import type BetterSearchPlugin from '../main';
 import { folderToolkitStatus } from '../folder-toolkit';
 import { MODE_HINTS, MODE_LABELS } from '../settings';
@@ -183,6 +183,7 @@ export class SearchController {
 			folder: folder === '/' ? '' : folder,
 			limit: this.plugin.settings.resultLimit,
 			linesPerNote: LINES_FETCHED,
+			attachments: this.plugin.settings.attachmentsInAllSearches,
 		});
 		// null: a newer query replaced this one; keep the current list on screen.
 		if (!response || query !== this.state.query.trim()) return;
@@ -265,12 +266,12 @@ export class SearchController {
 				this.addItem({ kind: 'recent-query', query, el });
 			}
 		}
-		const files = this.app.workspace.getLastOpenFiles().filter(p => p.endsWith('.md')).slice(0, 8);
+		const files = this.app.workspace.getLastOpenFiles().filter(p => this.app.vault.getAbstractFileByPath(p) instanceof TFile).slice(0, 8);
 		if (files.length) {
 			this.listEl.createDiv({ cls: 'bsearch-section', text: 'Recent notes' });
 			for (const path of files) {
 				const el = this.listEl.createDiv({ cls: 'bsearch-item bsearch-recent' });
-				setIcon(el.createSpan({ cls: 'bsearch-recent-icon' }), 'file-text');
+				setIcon(el.createSpan({ cls: 'bsearch-recent-icon' }), fileIcon(path));
 				el.createSpan({ text: path.replace(/\.md$/u, '').split('/').pop() ?? path });
 				el.createSpan({ cls: 'bsearch-path', text: path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : '' });
 				this.addItem({ kind: 'recent-file', path, el });
@@ -289,7 +290,9 @@ export class SearchController {
 		this.listEl.empty();
 		this.items = [];
 		const status = this.status();
-		const count = response.total === 1 ? '1 note' : `${response.total} notes`;
+		// "notes" while every result is a note; with canvases, bases or attachments in the list, "files".
+		const noun = response.results.every(r => r.path.endsWith('.md')) ? 'note' : 'file';
+		const count = response.total === 1 ? `1 ${noun}` : `${response.total} ${noun}s`;
 		const scope = this.state.focusedFolder && !folderToolkitStatus(this.app).focused ? ' · no folder focused, whole vault' : '';
 		this.statsEl.setText(status || `${count} · ${response.ms} ms${scope}`);
 		if (response.error) {
@@ -307,7 +310,7 @@ export class SearchController {
 			const group = this.listEl.createDiv({ cls: 'bsearch-note' });
 			const head = group.createDiv({ cls: 'bsearch-item bsearch-note-head', attr: { role: 'option' } });
 			const titleRow = head.createDiv({ cls: 'bsearch-title-row' });
-			setIcon(titleRow.createSpan({ cls: 'bsearch-file-icon' }), 'file-text');
+			setIcon(titleRow.createSpan({ cls: 'bsearch-file-icon' }), fileIcon(result.path));
 			highlighted(titleRow.createSpan({ cls: 'bsearch-title' }), result.title, result.titleRanges);
 			if (result.alias) {
 				const alias = titleRow.createSpan({ cls: 'bsearch-alias' });
@@ -517,4 +520,20 @@ function targetFor(e: MouseEvent): OpenTarget {
 
 function clamp(v: number, lo: number, hi: number): number {
 	return Math.max(lo, Math.min(hi, v));
+}
+
+const IMAGE = new Set(['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg', 'bmp', 'avif']);
+const AUDIO = new Set(['mp3', 'wav', 'm4a', 'ogg', 'flac', 'webm', '3gp']);
+const VIDEO = new Set(['mp4', 'mov', 'mkv', 'ogv']);
+
+/** Lucide icon for a file, by its extension. */
+function fileIcon(path: string): string {
+	const ext = extensionOf(path);
+	if (ext === 'md') return 'file-text';
+	if (ext === 'canvas') return 'layout-dashboard';
+	if (ext === 'base') return 'table';
+	if (IMAGE.has(ext)) return 'image';
+	if (AUDIO.has(ext)) return 'file-audio';
+	if (VIDEO.has(ext)) return 'file-video';
+	return 'file';
 }

@@ -14,6 +14,23 @@ const FILES = {
 	'Books/Sapiens.md': 'The cognitive revolution started 70,000 years ago.\n\nSee [[Good to Great]].\n',
 	'Daily/2026-11-30.md': '- Read about empathy\n- Café meeting with Zoë\n',
 };
+// Other file types (issues #3 and #4): a canvas and a base are searched by
+// their text, a PDF and an image by name, and listed with ext:.
+FILES['Boards/Launch plan.canvas'] = JSON.stringify({ nodes: [{ id: 'a', type: 'text', text: 'Pricing experiment for the launch', x: 0, y: 0, width: 300, height: 120 }, { id: 'b', type: 'group', label: 'Week one', x: -20, y: -40, width: 360, height: 200 }], edges: [] });
+FILES['Bases/Reading list.base'] = 'views:\n  - type: table\n    name: Unread books\n';
+FILES['Files/Invoice 2026.pdf'] = minimalPdf();
+FILES['Images/Cover.png'] = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
+
+/** A valid one-page PDF, so Obsidian's PDF embed can draw it. */
+function minimalPdf() {
+	const objects = ['<< /Type /Catalog /Pages 2 0 R >>', '<< /Type /Pages /Kids [3 0 R] /Count 1 >>', '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 100] >>'];
+	let out = '%PDF-1.4\n';
+	const offsets = objects.map((body, i) => { const at = out.length; out += `${i + 1} 0 obj\n${body}\nendobj\n`; return at; });
+	const xref = out.length;
+	out += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n${offsets.map(o => `${String(o).padStart(10, '0')} 00000 n \n`).join('')}trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
+	return out;
+}
+
 // Enough matching notes to overfill the result list, for the footer check.
 for (let i = 1; i <= 40; i++) FILES[`Zebras/Zebra ${i}.md`] = `# Zebra ${i}\n\nzebra stripes one\n\nzebra stripes two\n\nzebra stripes three\n`;
 
@@ -229,6 +246,38 @@ try {
 		});
 		check(fit.overflow <= 0 && (real || fit.full), `footer stays inside the pop-up with a full result list (${fit.overflow}px past the frame, list overflows: ${fit.full})`);
 		await shot('19-full-list');
+	}
+
+	// Other file types: canvas and base text, ext: listings, embeds in the preview.
+	if (!real) {
+		const input = page.locator('.bsearch-modal .bsearch-input');
+		const run = async query => {
+			await input.fill(query);
+			await page.waitForFunction(q => document.querySelector('.bsearch-modal .bsearch-input')?.value === q && / ms$/u.test(document.querySelector('.bsearch-modal .bsearch-stats')?.textContent ?? ''), query);
+			await page.waitForTimeout(500);
+			return page.evaluate(() => ({
+				titles: [...document.querySelectorAll('.bsearch-modal .bsearch-note .bsearch-title')].map(e => e.textContent),
+				embed: Boolean(document.querySelector('.bsearch-modal .bsearch-preview-embed .internal-embed, .bsearch-modal .bsearch-preview-embed img')),
+			}));
+		};
+		const canvas = await run('pricing experiment');
+		await page.waitForTimeout(1500);
+		check(canvas.titles[0] === 'Launch plan.canvas', `a canvas text card is found: ${canvas.titles.join(', ')}`);
+		check(canvas.embed, 'the preview embeds the canvas');
+		await shot('20-canvas');
+		const base = await run('unread books');
+		check(base.titles[0] === 'Reading list.base', `a base view name is found: ${base.titles.join(', ')}`);
+		await shot('21-base');
+		const hidden = await run('invoice');
+		check(!hidden.titles.includes('Invoice 2026.pdf'), `a plain search leaves attachments out: ${hidden.titles.join(', ')}`);
+		const pdf = await run('ext:pdf');
+		check(pdf.titles.length === 1 && pdf.titles[0] === 'Invoice 2026.pdf', `ext:pdf lists every PDF: ${pdf.titles.join(', ')}`);
+		check(pdf.embed, 'the preview embeds the PDF');
+		await shot('22-ext-pdf');
+		const images = await run('ext:png,jpg');
+		check(images.titles.length === 1 && images.titles[0] === 'Cover.png', `ext:png,jpg lists every image: ${images.titles.join(', ')}`);
+		await shot('23-ext-images');
+		await input.fill('');
 	}
 
 	// Keystroke timings inside Obsidian, Smart mode, read from the stats line.

@@ -49,7 +49,7 @@ Fast fuzzy search for Obsidian notes, file names and content, VS Code-style. Typ
 | **Word prefixes** | Each word you type starts a word in a title or line, in order. | `obs se al` |
 | **Regex** | A JavaScript regular expression, line by line. | `fly\w+ builds` |
 
-Match case, whole word and the current-folder scope are toggles in every mode. A fourth toggle searches only the folder you focused with [Folder Toolkit](https://mindfulapps.xyz/folder-toolkit/?utm_source=obsidian_community&utm_medium=referral&utm_campaign=obsidian_assets&utm_content=better_search_readme_focus_toggle), a companion plugin; its ⓘ button explains it and offers to install Folder Toolkit when it is missing. A query also understands `path:`, `tag:`, `-exclude`, `"exact phrase"`, `/regex/`, and the mode prefixes `s:` `e:` `f:` `c:` `w:` `r:`.
+Match case, whole word and the current-folder scope are toggles in every mode. A fourth toggle searches only the folder you focused with [Folder Toolkit](https://mindfulapps.xyz/folder-toolkit/?utm_source=obsidian_community&utm_medium=referral&utm_campaign=obsidian_assets&utm_content=better_search_readme_focus_toggle), a companion plugin; its ⓘ button explains it and offers to install Folder Toolkit when it is missing. A query also understands `path:`, `tag:`, `ext:`, `-exclude`, `"exact phrase"`, `/regex/`, and the mode prefixes `s:` `e:` `f:` `c:` `w:` `r:`.
 
 ## Usage
 
@@ -94,7 +94,9 @@ Files in **Settings → Files and links → Excluded files** are left out of the
 
 ## Performance
 
-The index is built from the vault's Markdown files when Obsidian starts and kept current on edit, rename and delete. On a vault of about 400 notes, indexing takes about half a second and a search takes a few milliseconds per keystroke.
+Notes, canvases and bases are searched by name and text: a canvas by its text cards and the labels of groups and arrows, a base by its YAML, so view names and filters are found. PDFs, images and other attachments are found by name. They stay out of plain searches unless the query names their type: `ext:pdf` lists every PDF in the vault, newest first, `invoice ext:pdf` finds PDFs named like "invoice", and `ext:png,jpg` or `*.png` work too. The setting **Attachments in every search** includes them in all searches.
+
+The index is built from the vault's files when Obsidian starts and kept current on edit, rename and delete. On a vault of about 400 notes, indexing takes about half a second and a search takes a few milliseconds per keystroke.
 
 ## Installation
 
@@ -117,7 +119,7 @@ Reload Obsidian and enable **Better Search**.
 - No telemetry or analytics.
 - No network requests.
 - No remote code loading.
-- Better Search reads the vault's Markdown notes to build its index in memory. It writes nothing to notes. Its settings and recent searches are stored in the plugin's `data.json`.
+- Better Search reads the vault's notes, canvases and bases, and the names of other files, to build its index in memory. It writes nothing to notes. Its settings and recent searches are stored in the plugin's `data.json`.
 - **Compare with Omnisearch** calls Omnisearch's public API inside Obsidian; nothing leaves the device.
 
 ## Development

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { canvasText } from './canvas-text';
 import { SearchEngine } from './engine';
 import { scoreFuzzy, scoreItem } from './fuzzy-scorer';
 import { parseQuery } from './query';
@@ -118,6 +119,56 @@ describe('search modes', () => {
 	});
 	it('diacritics: "cafe" finds "Café"', () => {
 		expect(top(e, 'cafe zoe', 'content')).toBe('2026-11-30');
+	});
+});
+
+describe('file types (#3, #4)', () => {
+	const files: NoteInput[] = [
+		{ path: 'Boards/Launch plan.canvas', title: 'Launch plan.canvas', text: canvasText(JSON.stringify({ nodes: [{ id: 'a', type: 'text', text: 'Pricing experiment' }, { id: 'b', type: 'group', label: 'Week one' }, { id: 'c', type: 'file', file: 'x.md' }], edges: [{ id: 'e', label: 'blocks' }] })), mtime: 6 },
+		{ path: 'Bases/Reading list.base', title: 'Reading list.base', text: 'views:\n  - type: table\n    name: Unread books', mtime: 7 },
+		{ path: 'Files/Invoice 2026.pdf', title: 'Invoice 2026.pdf', text: '', mtime: 8 },
+		{ path: 'Files/scan.PDF', title: 'scan.PDF', text: '', mtime: 9 },
+		{ path: 'Images/Cover.png', title: 'Cover.png', text: '', mtime: 10 },
+		{ path: 'Images/Photo.jpg', title: 'Photo.jpg', text: '', mtime: 11 },
+	];
+	const e = engine();
+	for (const f of files) e.upsert(f);
+	const titles = (q: string, options = {}) => e.search(q, options).results.map(r => r.title);
+
+	it('parses ext: in its forms', () => {
+		expect(parseQuery('invoice ext:pdf').exts).toEqual(['pdf']);
+		expect(parseQuery('ext:.PDF').exts).toEqual(['pdf']);
+		expect(parseQuery('ext:png,jpg ext:png').exts).toEqual(['png', 'jpg']);
+		expect(parseQuery('*.pdf').exts).toEqual(['pdf']);
+		expect(parseQuery('*.pdf').text).toBe('');
+	});
+	it('finds canvases and bases by name and by their text', () => {
+		expect(titles('launch plan')[0]).toBe('Launch plan.canvas');
+		expect(titles('pricing experiment', { mode: 'content' })).toEqual(['Launch plan.canvas']);
+		expect(titles('week one', { mode: 'content' })).toEqual(['Launch plan.canvas']);
+		expect(titles('unread books', { mode: 'content' })).toEqual(['Reading list.base']);
+		expect(titles('width', { mode: 'content' })).not.toContain('Launch plan.canvas');
+	});
+	it('keeps attachments out of plain searches unless asked', () => {
+		expect(titles('invoice')).toEqual([]);
+		expect(titles('invoice', { attachments: true })).toEqual(['Invoice 2026.pdf']);
+		expect(titles('invoice ext:pdf')).toEqual(['Invoice 2026.pdf']);
+	});
+	it('lists every file of a type, newest first, when the query is only filters', () => {
+		expect(titles('ext:pdf')).toEqual(['scan.PDF', 'Invoice 2026.pdf']);
+		expect(titles('ext:png,jpg')).toEqual(['Photo.jpg', 'Cover.png']);
+		expect(titles('*.canvas')).toEqual(['Launch plan.canvas']);
+		expect(titles('ext:md path:books')).toEqual(['Sapiens', 'Never split the difference', 'Good to Great']);
+		expect(titles('ext:pdf', { folder: 'Images' })).toEqual([]);
+		expect(titles('-foo')).toEqual([]);
+	});
+});
+
+describe('canvas text', () => {
+	it('keeps text cards and labels, and survives bad JSON', () => {
+		expect(canvasText('{"nodes":[{"type":"text","text":" Hi "},{"type":"link","url":"https://a"}],"edges":[{"label":"to"}]}')).toBe('Hi\n\nto');
+		expect(canvasText('not json')).toBe('');
+		expect(canvasText('{}')).toBe('');
 	});
 });
 
