@@ -33,10 +33,11 @@ export class SearchEngine {
 		const parsed = parseQuery(raw);
 		const mode = parsed.mode ?? options.mode;
 		const accept = makeAccept(this.index, parsed, options);
+		const demoted = demotedFolders(options.lowPriority, parsed.paths, options.folder);
 		if (!parsed.text) {
 			// Filters alone ("ext:pdf", "path:books") list every file they let through, newest first.
 			if (!parsed.exts.length && !parsed.paths.length && !parsed.tags.length) return { results: [], total: 0, ms: 0 };
-			return this.shape(this.listAll(accept), options, started);
+			return this.shape(demote(this.listAll(accept), demoted), options, started);
 		}
 
 		let hits: Hit[];
@@ -68,7 +69,7 @@ export class SearchEngine {
 			return { results: [], total: 0, ms: elapsed(started), error: e instanceof Error ? e.message : String(e) };
 		}
 
-		return this.shape(hits, options, started);
+		return this.shape(demote(hits, demoted), options, started);
 	}
 
 	private listAll(accept: Accept): Hit[] {
@@ -153,6 +154,28 @@ interface Fused {
 	lineCount: number;
 	titleRanges: Range[];
 	alias?: Hit['alias'];
+}
+
+/**
+ * The low-priority folders that apply to this search. A folder the search
+ * itself points into (a `path:` filter or the searched folder) is not demoted.
+ */
+export function demotedFolders(lowPriority: string[], paths: string[], folder: string): string[] {
+	const asked = [...paths, folder.toLowerCase()].filter(Boolean);
+	return lowPriority.filter(f => f && !asked.some(p => p === f || p.startsWith(f + '/')));
+}
+
+/** Moves hits inside a demoted folder after all others, keeping each group's order. */
+function demote(hits: Hit[], folders: string[]): Hit[] {
+	if (!folders.length) return hits;
+	const inside = (path: string) => {
+		const lower = path.toLowerCase();
+		return folders.some(f => lower.startsWith(f + '/'));
+	};
+	const kept: Hit[] = [];
+	const later: Hit[] = [];
+	for (const hit of hits) (inside(hit.note.path) ? later : kept).push(hit);
+	return later.length ? [...kept, ...later] : hits;
 }
 
 function ranges(text: string, pattern: RegExp): Range[] {

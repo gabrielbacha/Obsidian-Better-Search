@@ -184,6 +184,7 @@ export class SearchController {
 			limit: this.plugin.settings.resultLimit,
 			linesPerNote: LINES_FETCHED,
 			attachments: this.plugin.settings.attachmentsInAllSearches,
+			lowPriority: this.plugin.settings.lowPriorityFolders.map(f => f.toLowerCase()),
 		});
 		// null: a newer query replaced this one; keep the current list on screen.
 		if (!response || query !== this.state.query.trim()) return;

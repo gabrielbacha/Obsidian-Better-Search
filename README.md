@@ -89,8 +89,9 @@ No default hotkeys are assigned. In **Settings → Better Search → Cmd/Ctrl+Sh
 - Number of notes shown and matching lines per note
 - Preview in the pop-up and in the side panel
 - Recent searches, with a button to clear them
+- Lower-priority folders: one folder per line. Their notes still appear, after every other result. A search with `path:` inside one of them ranks it normally.
 
-Files in **Settings → Files and links → Excluded files** are left out of the index.
+Files in **Settings → Files and links → Excluded files** are left out of the index. Use that to hide a folder from search completely.
 
 ## Performance
 

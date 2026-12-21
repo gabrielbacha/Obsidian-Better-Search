@@ -38,6 +38,8 @@ export interface SearchOptions {
 	linesPerNote: number;
 	/** Include attachments in every search, not only in searches that name an `ext:`. */
 	attachments: boolean;
+	/** Folders whose notes rank after all others (lowercase, no surrounding slashes). */
+	lowPriority: string[];
 }
 
 export const DEFAULT_OPTIONS: SearchOptions = {
@@ -48,6 +50,7 @@ export const DEFAULT_OPTIONS: SearchOptions = {
 	limit: 60,
 	linesPerNote: 5,
 	attachments: false,
+	lowPriority: [],
 };
 
 /** A [start, end) character range inside a displayed string. */

@@ -164,6 +164,35 @@ describe('file types (#3, #4)', () => {
 	});
 });
 
+describe('lower-priority folders (#5)', () => {
+	const notes: NoteInput[] = [
+		{ path: 'Archive/Budget 2024.md', title: 'Budget 2024', text: 'budget', mtime: 9 },
+		{ path: 'Archive/Old/Budget 2023.md', title: 'Budget 2023', text: 'budget', mtime: 8 },
+		{ path: 'Archive2/Budget notes.md', title: 'Budget notes', text: 'budget', mtime: 7 },
+		{ path: 'Work/Planning.md', title: 'Planning', text: 'The budget is due Friday.', mtime: 1 },
+	];
+	const e = new SearchEngine();
+	for (const n of notes) e.upsert(n);
+	const paths = (q: string, lowPriority: string[], extra = {}) => e.search(q, { lowPriority, ...extra }).results.map(r => r.path);
+
+	it('ranks notes in the folder and its subfolders after every other match', () => {
+		expect(paths('budget', [])[0]).toBe('Archive/Budget 2024.md');
+		const ranked = paths('budget', ['archive']);
+		expect(ranked.slice(-2).sort()).toEqual(['Archive/Budget 2024.md', 'Archive/Old/Budget 2023.md']);
+		expect(ranked.slice(0, 2)).toContain('Work/Planning.md');
+	});
+	it('leaves a sibling folder that shares the name prefix alone', () => {
+		expect(paths('budget', ['archive']).indexOf('Archive2/Budget notes.md')).toBeLessThan(2);
+	});
+	it('does not demote a folder the search points into', () => {
+		expect(paths('budget path:archive', ['archive'])[0]).toBe('Archive/Budget 2024.md');
+		expect(paths('budget', ['archive'], { folder: 'Archive/Old' })).toEqual(['Archive/Old/Budget 2023.md']);
+	});
+	it('demotes in filter-only listings too', () => {
+		expect(paths('ext:md', ['archive']).slice(-2).sort()).toEqual(['Archive/Budget 2024.md', 'Archive/Old/Budget 2023.md']);
+	});
+});
+
 describe('canvas text', () => {
 	it('keeps text cards and labels, and survives bad JSON', () => {
 		expect(canvasText('{"nodes":[{"type":"text","text":" Hi "},{"type":"link","url":"https://a"}],"edges":[{"label":"to"}]}')).toBe('Hi\n\nto');

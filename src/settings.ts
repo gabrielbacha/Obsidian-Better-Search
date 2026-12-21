@@ -43,6 +43,8 @@ export interface BetterSearchSettings {
 	sidebarTabAdded: boolean;
 	/** Show PDFs, images and other attachments in every search, not only with `ext:`. */
 	attachmentsInAllSearches: boolean;
+	/** Folders whose notes come after all other results, as the user typed them. */
+	lowPriorityFolders: string[];
 }
 
 export const DEFAULT_SETTINGS: BetterSearchSettings = {
@@ -55,6 +57,7 @@ export const DEFAULT_SETTINGS: BetterSearchSettings = {
 	searchKey: 'off',
 	sidebarTabAdded: false,
 	attachmentsInAllSearches: false,
+	lowPriorityFolders: [],
 };
 
 export class BetterSearchSettingTab extends PluginSettingTab {
@@ -133,7 +136,17 @@ export class BetterSearchSettingTab extends PluginSettingTab {
 				s.attachmentsInAllSearches = v;
 				save();
 			}));
-		new Setting(containerEl).setName('Excluded files').setDesc('Better Search leaves out the files in Settings › Files and links › Excluded files.');
+		new Setting(containerEl)
+			.setName('Lower-priority folders')
+			.setDesc('One folder per line. Results from these folders, and the folders inside them, come after all other results. A search with path: inside one of them ranks it normally.')
+			.addTextArea(t => {
+				t.setPlaceholder('Archive').setValue(s.lowPriorityFolders.join('\n')).onChange(v => {
+					s.lowPriorityFolders = parseFolderList(v);
+					save();
+				});
+				t.inputEl.rows = 4;
+			});
+		new Setting(containerEl).setName('Excluded files').setDesc('To leave files out of search completely, add them to Settings › Files and links › Excluded files. Better Search skips them.');
 
 		new Setting(containerEl).setName(ABOUT_AND_FEEDBACK.heading).setHeading();
 		new Setting(containerEl)
@@ -153,6 +166,11 @@ export class BetterSearchSettingTab extends PluginSettingTab {
 				.addButton(b => b.setButtonText(tool.label).onClick(() => openExternalLink(tool.url)));
 		}
 	}
+}
+
+/** One folder per line; surrounding spaces and slashes are dropped. */
+export function parseFolderList(text: string): string[] {
+	return text.split('\n').map(line => line.trim().replace(/^\/+|\/+$/gu, '')).filter(Boolean);
 }
 
 function openExternalLink(url: string): void {
